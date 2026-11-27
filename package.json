@@ -1,0 +1,50 @@
+{
+  "name": "agent-cli",
+  "version": "0.1.0",
+  "description": "CLI-first BYOK agent: smart memory, cost routing and grounding checks for Mermaid flowcharts",
+  "type": "module",
+  "bin": {
+    "agent": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "node src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "lint": "node scripts/check-boundaries.mjs",
+    "eval:diagram": "node src/eval/run.ts",
+    "prepack": "pnpm build"
+  },
+  "keywords": [
+    "agent",
+    "cli",
+    "byok",
+    "mermaid",
+    "flowchart",
+    "memory"
+  ],
+  "author": "bbakk09",
+  "license": "MIT",
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "chalk": "^6.0.1",
+    "cli-table3": "^0.6.5",
+    "commander": "^15.1.0",
+    "ora": "^10.0.0"
+  },
+  "optionalDependencies": {
+    "@mermaid-js/mermaid-cli": "^12.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

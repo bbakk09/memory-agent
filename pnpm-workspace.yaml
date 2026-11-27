@@ -1,0 +1,8 @@
+allowBuilds:
+  puppeteer: set this to true or false
+# pnpm 11 blocks dependency postinstall scripts by default and turns the
+# resulting warning into a non-zero exit code, which breaks `pnpm install`
+# in CI and in shell scripts. The only package that ships a postinstall here
+# is puppeteer (via @mermaid-js/mermaid-cli); we deliberately skip its
+# Chromium download and point mermaid-cli at the system browser instead.
+strictDepBuilds: false
