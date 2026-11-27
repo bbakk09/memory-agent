@@ -7,7 +7,8 @@ CLI 优先是刻意的选择：这三个能力的本质是**决策过程**，而
 ## 60 秒上手
 
 ```bash
-git clone <repo> && cd agent-cli
+git clone https://gitee.com/newstarkk23/memory-agent.git
+cd memory-agent
 pnpm install
 node src/index.ts demo          # 离线演示三个能力，不需要 API key，不花钱
 ```

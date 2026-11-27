@@ -31,8 +31,16 @@
     "flowchart",
     "memory"
   ],
-  "author": "bbakk09",
+  "author": "梁嘉枫 <2173976539@qq.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitee.com/newstarkk23/memory-agent.git"
+  },
+  "homepage": "https://gitee.com/newstarkk23/memory-agent#readme",
+  "bugs": {
+    "url": "https://gitee.com/newstarkk23/memory-agent/issues"
+  },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "chalk": "^6.0.1",
