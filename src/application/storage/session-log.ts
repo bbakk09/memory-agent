@@ -1,0 +1,54 @@
+/**
+ * Session logs: one JSONL file per run, containing the exact event stream.
+ *
+ * Two reasons this exists:
+ *  1. `agent replay` can re-render a real session with zero tokens — the demo
+ *     backup for when the network or the API key misbehaves on stage.
+ *  2. `agent cost report` and the eval harness read these files instead of
+ *     re-deriving numbers from console output.
+ */
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+import type { EventEnvelope } from "../../core/events.ts";
+
+export interface SessionLog {
+  sessionId: string;
+  file: string;
+  append(envelope: EventEnvelope): Promise<void>;
+  close(): Promise<void>;
+}
+
+export async function openSessionLog(sessionsDir: string, sessionId: string): Promise<SessionLog> {
+  const file = join(sessionsDir, `${sessionId}.jsonl`);
+  await mkdir(dirname(file), { recursive: true });
+
+  return {
+    sessionId,
+    file,
+    async append(envelope) {
+      await appendFile(file, `${JSON.stringify(envelope)}\n`, "utf8");
+    },
+    async close() {
+      // nothing to flush: appendFile is awaited per event, which is slower than a
+      // write stream but guarantees a half-finished run is still readable.
+    },
+  };
+}
+
+export interface ReadSession {
+  sessionId: string;
+  envelopes: EventEnvelope[];
+}
+
+export async function readSession(sessionsDir: string, sessionId: string): Promise<ReadSession> {
+  const file = join(sessionsDir, `${sessionId}.jsonl`);
+  const raw = await readFile(file, "utf8");
+  const envelopes: EventEnvelope[] = [];
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0) continue;
+    envelopes.push(JSON.parse(trimmed) as EventEnvelope);
+  }
+  return { sessionId, envelopes };
+}

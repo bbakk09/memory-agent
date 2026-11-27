@@ -17,6 +17,8 @@ out/
 credentials.enc
 master.key
 *.pem
+SeeKeys.txt
+*Keys*.txt
 
 # local runtime state
 .agent/

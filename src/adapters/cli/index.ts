@@ -4,6 +4,13 @@ import { fileURLToPath } from "node:url";
 
 import { Command } from "commander";
 
+import { registerAuthCommand } from "./commands/auth.ts";
+import { registerCostCommand } from "./commands/cost.ts";
+import { registerDemoCommand } from "./commands/demo.ts";
+import { registerDiagramCommand } from "./commands/diagram.ts";
+import { registerMemoryCommand } from "./commands/memory.ts";
+import { registerReplayCommand } from "./commands/replay.ts";
+
 /**
  * Walks up from the current module until it finds package.json, so the same
  * code works from `src/` (dev, via node type stripping) and `dist/` (packed).
@@ -34,9 +41,15 @@ export async function runCli(argv: string[]): Promise<void> {
     )
     .version(packageVersion(), "-v, --version", "print the version and exit");
 
-  // Subcommands are registered in ./commands/*. With no arguments at all we
-  // show help instead of silently exiting — that is what a first-time user
-  // (or a grader) types first.
+  registerAuthCommand(program);
+  registerDiagramCommand(program);
+  registerMemoryCommand(program);
+  registerCostCommand(program);
+  registerReplayCommand(program);
+  registerDemoCommand(program);
+
+  // No subcommand: show help rather than exiting silently — that is what a
+  // first-time user (or a grader) types first.
   program.action(() => {
     program.outputHelp();
   });
