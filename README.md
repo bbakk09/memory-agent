@@ -1,51 +1,162 @@
 # agent-cli
 
-CLI-first BYOK agent：把一份需求文档变成一个**经过校验的 Mermaid 流程图**，并把三件事做成可测量的能力——智慧记忆、成本路由、幻觉门控。
+把一份需求文档变成**经过校验的 Mermaid 流程图**，并在终端里把三件事说清楚：**记忆命中了几条、为什么选这一档模型、哪条声明没有原文依据、花了多少钱**。
 
-> 状态：`0.1.0`，骨架已在路上。设计取舍见 `docs/adr/`。
+CLI 优先是刻意的选择：这三个能力的本质是**决策过程**，而决策过程在终端里以流式日志和 `--json` 结构化输出呈现，比在图形界面里更直接、更可审计。`core` 与渲染层严格分离，未来接 GUI 只是新增一个 adapter。
 
-## 为什么是 CLI
+## 60 秒上手
 
-GUI 的价值是可视化，而这三个能力的本质是**决策过程**：检索了什么、为什么选这一档模型、哪条声明没有原文支撑、一共花了多少钱。决策过程在终端里以流式日志和 `--json` 结构化输出呈现，比在图形界面里更直接、更可审计。因此本项目从 CLI 开始，`core` 与渲染层严格分离，未来接 GUI 不需要重写任何逻辑。
+```bash
+git clone <repo> && cd agent-cli
+pnpm install
+node src/index.ts demo          # 离线演示三个能力，不需要 API key，不花钱
+```
+
+真实模型：
+
+```bash
+export DEEPSEEK_API_KEY=sk-...        # 或：agent auth add --provider deepseek
+node src/index.ts diagram generate --from ./eval/diagrams/payment-retry.md
+```
+
+产物落在 `./out/`：`.mmd` 永远生成，`.svg` 需要可选的 mermaid-cli。
 
 ## 环境要求
 
-- **Node.js ≥ 24**（用到内置 `node:sqlite`；不需要任何本地编译，无需 MSVC / Python）
-- pnpm（推荐）或 npm
+- **Node.js ≥ 24**（用到内置 `node:sqlite` 与 TS 类型擦除）
+- pnpm 或 npm
+- 可选：SVG 预览需要额外装 `@mermaid-js/mermaid-cli`（它依赖一个浏览器；CLI 会复用你本机的 Chrome/Edge，不下载 Chromium）：
 
-## 三种使用方式
+  ```bash
+  pnpm add -D @mermaid-js/mermaid-cli
+  ```
 
-### 1. 在本仓库里开发
+**零原生依赖**：不需要 Python、不需要 MSVC/VS Build Tools、不需要管理员权限。这是为了"装上就能用、fork 就能跑"（见 `docs/adr/0002`）。
 
-```powershell
-pnpm install
-pnpm dev -- --version        # 直接把 TS 跑起来，无需构建
-pnpm test                    # node 内置测试运行器
-pnpm typecheck && pnpm lint
+> 为什么 mermaid-cli 不做成默认依赖：它有 190+ 个传递依赖且会尝试下载 Chromium，在中国大陆网络下会让 `npm i` 卡住十几分钟甚至失败。核心工具本身 3 秒装完，`.mmd` 永远产出，SVG 按需安装。
+
+## 三种用法
+
+| 场景 | 做法 |
+|---|---|
+| 仓库内开发 | `pnpm dev -- --version`，直接跑 TS，无需构建 |
+| 装成本机命令 | `pnpm build && npm link` → `agent ...` |
+| 发给别人 | `pnpm pack` → `npm i -g ./agent-cli-0.1.0.tgz` |
+
+## 命令一览
+
+```bash
+agent auth add --provider deepseek      # 交互式输入（不回显），先校验再加密落盘
+agent auth list
+agent auth remove --provider deepseek
+
+agent diagram generate --from ./req.md                  # 文件
+agent diagram generate --from "描述支付失败重试流程"      # 内联文本
+agent diagram generate --from ./req.md --json           # 机器可读（stdout 只有 JSON）
+agent diagram generate --from ./req.md --provider mock  # 离线
+agent diagram generate --from ./req.md --budget 0.05    # 单任务成本上限（USD）
+agent diagram generate --from ./req.md --no-memory      # 跳过记忆（调试）
+agent diagram generate --from ./req.md --no-render      # 只出 .mmd
+
+agent memory stats                      # 各层条数
+agent memory list --tier semantic
+agent memory query "支付超时阈值"
+agent memory forget --tier working
+agent memory export --out memory.json
+
+agent cost report --since 7d            # 成本审计
+agent grounding report                  # 接地审计（逐会话）
+agent replay --session <id>             # 重放真实会话，零 token
+agent demo                              # 两幕离线演示
+pnpm eval:diagram -- --provider deepseek # 评测三个能力
 ```
 
-### 2. 装成本机命令
+## 三个能力怎么看
 
-```powershell
-# npm 的全局 bin 目录通常已经在 PATH 里，最省事
-pnpm build
-npm link
-agent --version
+**智慧记忆**——五层模型（working / semantic / episodic / procedural），v0.1 实现了 working + semantic + procedural。门控先判断"值不值得检索"，再按关键词+二元组排序取回；写入只存**约束与规则句**，不搬运整段原文。
+
+```
+◆ 记忆检索...
+    Procedural 1 条
+      · 计划「支付失败重试」：提交支付 → 调用支付网关 → ...
+    Semantic   4 条
+      · 如果失败原因是网络超时，则最多重试 3 次，每次间隔 3 秒 (0.58)
+◆ 路由决策... Tier 1 → deepseek-flash
+    理由: 记忆命中 5 条，无需前沿模型
 ```
 
-### 3. 发给别人 / 换台机器
+**成本路由**——按"记忆命中数 / 条件分支数 / 文本长度"预测所需档位，每一次都给出理由与预估；每次调用都过 `CostMeter`，`--budget` 超限直接中止。
 
-```powershell
-pnpm build
-pnpm pack                       # 生成 agent-cli-0.1.0.tgz
-npm i -g .\agent-cli-0.1.0.tgz
+**幻觉门控**——把每个节点标签当作一条"声明"，与原文做字符/二元组比对，输出接地率与未支持清单。注意它**不会替你改图**，只报告；是否放行由阈值决定（默认 85%）。
+
+## 评测
+
+```bash
+pnpm eval:diagram -- --provider mock      # 免费、确定性，适合 CI
+pnpm eval:diagram -- --provider deepseek  # 真实数字，真实花费
 ```
 
-## Windows 终端注意
+每份文档跑两遍：关记忆（baseline）与开记忆（顺跑，后一份能命中前一份），因此：
 
-- **中文乱码**：控制台默认代码页 936，管道/重定向时请先 `chcp 65001`。
-- **`pnpm link --global` 后找不到命令**：pnpm 的全局 bin 目录默认不在 PATH，先跑 `pnpm setup` 并重开终端；或改用上面的 `npm link`。
-- **交互式 REPL** 请在 Windows Terminal / PowerShell 窗口里跑，不要用 Git Bash（mintty 没有 ConPTY）。
+```
+memoryNetCost = baselineCost − memoryCost − memoryWriteCost
+```
+
+**这是本项目最关键的单指标**：为正说明记忆省下的生成成本超过了它的写入/检索成本，为负说明记忆是净负担。数字见 `docs/EVIDENCE.md`。
+
+## JSON 契约
+
+`--json` 的 stdout 只有 JSON，供脚本与未来的 GUI/HTTP adapter 复用：
+
+```json
+{
+  "version": 1,
+  "diagram": { "id": "d_xxx", "title": "...", "kind": "flowchart", "mermaid": "...", "files": { "mmdPath": "...", "svgPath": "..." } },
+  "grounding": { "claims": [], "supportedCount": 7, "unsupportedCount": 1, "rate": 0.875, "threshold": 0.85, "passed": true, "unsupportedClaims": [{ "text": "失败后触发短信告警", "reason": "需求文档中无对应描述（字符覆盖 38%）" }] },
+  "validation": { "syntaxOk": true, "lintIssues": [], "round": 1 },
+  "costSummary": { "retrievalUsd": 0, "generationUsd": 0.0089, "totalUsd": 0.0089, "budgetUsd": 0.05, "tokens": { "input": 508, "output": 3969 }, "source": "live" }
+}
+```
+
+## 架构
+
+```
+src/
+├── core/           # UI 无关、零 IO：事件、类型、IR、校验、发射、记忆策略、成本、接地
+├── application/    # 稳定服务接口 + 存储（SQLite 记忆、vault 文件、会话日志）
+├── adapters/cli/   # commander 命令 + 事件渲染（唯一碰 chalk/stdout 的地方）
+└── eval/           # 评测脚本
+```
+
+三条纪律，由 `pnpm lint`（`scripts/check-boundaries.mjs`）强制：
+
+1. `src/core/**` 不得 import `adapters/`、`application/`，不得引用 `chalk`/`ora`/`commander`/`node:readline`，不得出现 `console.*` 或 `process.stdout`。
+2. adapter 只调 `application/`，不直接碰 core 内部。
+3. 所有用户可见信息先成为 `AgentEvent`，再渲染。
+
+## Windows 注意
+
+- **中文乱码**：默认代码页 936，管道/重定向前先 `chcp 65001`。
+- **`pnpm link --global` 后找不到命令**：pnpm 全局 bin 不在 PATH，先 `pnpm setup` 并重开终端；或改用 `npm link`。
+- **交互式输入**请在 Windows Terminal / PowerShell 里跑，Git Bash（mintty）没有 ConPTY，会错乱。
+
+## 已知限制（请当作事实，不要当作待办）
+
+- **接地是启发式**：同义改写会误报，长实体可能漏报；不覆盖边上的条件分支。详见 `docs/adr/0004`。
+- **价格表是人工假设值**，见 `src/core/cost/pricing.ts` 顶部与 `docs/adr/0005`；引用成本前请核对官方价目。
+- **密钥保护是文件级**：AES-256-GCM + 文件权限，防"被翻文件/误提交 git"，防不了拿到你 Windows 用户令牌的攻击者。
+- **episodic 层与 REPL（`agent chat`）尚未实现**；`agent grounding report` 目前读会话日志中的接地事件，尚未提供按 diagram id 的独立查询。
+- **检索是关键词/二元组**，不是向量检索；数据集大时需要替换 `src/core/memory/rank.ts`。
+
+## 开发
+
+```bash
+pnpm dev -- demo     # 直接跑 TS
+pnpm typecheck       # tsc --noEmit
+pnpm test            # node:test
+pnpm lint            # 架构边界检查
+pnpm build           # 产出 dist/（打包用）
+```
 
 ## 许可
 

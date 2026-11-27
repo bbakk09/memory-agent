@@ -108,10 +108,16 @@ export class MockProvider implements ModelProvider {
       const picked = scripted[index];
       spec = picked ?? ruleBasedSpec("");
     } else {
-      // The last user message carries the requirements (or a repair instruction).
+      // Only the requirements block is source text. Everything after the
+      // "已知事实（来自记忆…）" marker is retrieved memory and must not be read
+      // back as if the user had written it (that fabricates nodes).
       const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
-      const text = lastUser?.content ?? "";
-      spec = ruleBasedSpec(text.replace(/^需求文本：\s*/u, ""));
+      const raw = lastUser?.content ?? "";
+      const markerIndex = raw.indexOf("已知事实");
+      const requirements = (markerIndex === -1 ? raw : raw.slice(0, markerIndex))
+        .replace(/^需求文本：\s*/u, "")
+        .trim();
+      spec = ruleBasedSpec(requirements);
     }
     this.callIndex += 1;
 

@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -32,14 +32,19 @@ export function findBrowser(): string | undefined {
   return BROWSER_CANDIDATES.find((candidate) => existsSync(candidate));
 }
 
-/** Resolves the mermaid-cli entry point, or undefined when the optional dep is absent. */
+/** Resolves the mermaid-cli entry point, or undefined when it is not installed. */
 export function findMermaidCli(): string | undefined {
-  const candidates = [
-    "@mermaid-js/mermaid-cli/dist/cli.js",
-    "@mermaid-js/mermaid-cli/src/cli.js",
-    "@mermaid-js/mermaid-cli/dist/index.js",
-  ];
-  for (const candidate of candidates) {
+  // Prefer the package's own bin field: its `exports` map hides deep paths, so
+  // resolving "./src/cli.js" directly would fail on a modern resolver.
+  try {
+    const main = require.resolve("@mermaid-js/mermaid-cli");
+    const cli = join(dirname(main), "cli.js");
+    if (existsSync(cli)) return cli;
+  } catch {
+    // package not installed
+  }
+
+  for (const candidate of ["@mermaid-js/mermaid-cli/src/cli.js", "@mermaid-js/mermaid-cli/dist/cli.js"]) {
     try {
       return require.resolve(candidate);
     } catch {

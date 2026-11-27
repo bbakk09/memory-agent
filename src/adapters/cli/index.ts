@@ -8,6 +8,7 @@ import { registerAuthCommand } from "./commands/auth.ts";
 import { registerCostCommand } from "./commands/cost.ts";
 import { registerDemoCommand } from "./commands/demo.ts";
 import { registerDiagramCommand } from "./commands/diagram.ts";
+import { registerGroundingCommand } from "./commands/grounding.ts";
 import { registerMemoryCommand } from "./commands/memory.ts";
 import { registerReplayCommand } from "./commands/replay.ts";
 
@@ -45,6 +46,7 @@ export async function runCli(argv: string[]): Promise<void> {
   registerDiagramCommand(program);
   registerMemoryCommand(program);
   registerCostCommand(program);
+  registerGroundingCommand(program);
   registerReplayCommand(program);
   registerDemoCommand(program);
 
