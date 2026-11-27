@@ -47,6 +47,7 @@ node src/index.ts diagram generate --from ./eval/diagrams/payment-retry.md
 
 ```bash
 agent auth add --provider deepseek      # 交互式输入（不回显），先校验再加密落盘
+agent auth add --key-stdin < key.txt   # CI/脚本用，从 stdin 读，不落交互提示
 agent auth list
 agent auth remove --provider deepseek
 
