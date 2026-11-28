@@ -27,9 +27,12 @@ SeeKeys.txt
 *.db-shm
 *.jsonl
 
-# evaluation artifacts (a single run is not a spec; summary lives in docs/EVIDENCE.md)
+# evaluation artifacts (a single run is not a spec)
 eval-result*.json
 eval-progress.log
+
+# local presentation material — deliberately not part of the program
+showcase/
 
 # editor / os noise
 .vscode/
