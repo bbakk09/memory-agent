@@ -6,7 +6,7 @@
  * application/adapters side. This is also where `--no-memory` plugs in: pass
  * `undefined` and every memory stage becomes an explicit, visible skip.
  */
-import type { FlowSpec, MemoryItem, MemoryTier } from "../types.ts";
+import type { DiagramRecord, FlowSpec, MemoryItem, MemoryTier } from "../types.ts";
 
 export interface MemoryGateDecision {
   shouldQuery: boolean;
@@ -38,4 +38,20 @@ export interface MemoryPort {
     mermaid: string;
     sessionId: string;
   }): Promise<MemoryWriteResult[]>;
+  /**
+   * Episodic memory: "this run happened, and here is the artifact".
+   * Keeps the full FlowSpec so a later turn can restore and edit it instead of
+   * regenerating from scratch — that is the whole point of the tier.
+   */
+  recordEpisode(input: {
+    requirements: string;
+    spec: FlowSpec;
+    mermaid: string;
+    sessionId: string;
+    diagramId: string;
+  }): Promise<{ diagramId: string; episodeId: string }>;
+  /** Restores a stored diagram for editing; null when the id is unknown. */
+  loadDiagram(diagramId: string): Promise<DiagramRecord | null>;
+  /** Persists an edit, bumping the revision. */
+  saveDiagram(input: { diagramId: string; spec: FlowSpec; mermaid: string }): Promise<void>;
 }

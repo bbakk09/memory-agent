@@ -133,8 +133,24 @@ export interface CostSummary {
   totalUsd: number;
   budgetUsd?: number;
   tokens: { input: number; output: number };
-  /** `mock` means fixture/rule-based output: token counts are calibrated, not billed. */
-  source: "mock" | "live";
+  /** `mock` = fixtures/rules, `live` = real model calls, `local` = no model at
+   * all (e.g. editing a stored diagram). Never mix them up in a report. */
+  source: "mock" | "live" | "local";
+}
+
+/** A stored diagram, restorable for later editing (episodic memory payload). */
+export interface DiagramRecord {
+  id: string;
+  spec: FlowSpec;
+  mermaid: string;
+  /** Original requirements text, kept so grounding can be recomputed after an edit. */
+  requirements: string;
+  source?: string;
+  sessionId: string;
+  /** 1 on creation, +1 on every edit. */
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface RenderedArtifacts {

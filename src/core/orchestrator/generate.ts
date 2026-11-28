@@ -246,6 +246,16 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
       mermaid,
       sessionId: options.sessionId,
     });
+    // Episodic row + stored diagram: what makes a later turn able to *restore*
+    // this diagram instead of regenerating it.
+    await memory.recordEpisode({
+      requirements,
+      spec,
+      mermaid,
+      sessionId: options.sessionId,
+      diagramId: id,
+    });
+    written.push({ tier: "episodic", count: 1 });
     if (written.length > 0) {
       yield { type: "memory-write", written, costUsd: 0 };
     }

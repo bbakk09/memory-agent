@@ -19,9 +19,9 @@ export interface Charge {
 export class CostMeter {
   private readonly charges: Charge[] = [];
   private readonly budgetUsd: number | undefined;
-  readonly source: "mock" | "live";
+  readonly source: "mock" | "live" | "local";
 
-  constructor(options: { source: "mock" | "live"; budgetUsd?: number }) {
+  constructor(options: { source: "mock" | "live" | "local"; budgetUsd?: number }) {
     this.source = options.source;
     this.budgetUsd = options.budgetUsd;
   }

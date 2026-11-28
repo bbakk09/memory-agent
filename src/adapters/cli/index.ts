@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 
 import { registerAuthCommand } from "./commands/auth.ts";
+import { registerChatCommand } from "./commands/chat.ts";
 import { registerCostCommand } from "./commands/cost.ts";
 import { registerDemoCommand } from "./commands/demo.ts";
 import { registerDiagramCommand } from "./commands/diagram.ts";
@@ -49,6 +50,7 @@ export async function runCli(argv: string[]): Promise<void> {
   registerGroundingCommand(program);
   registerReplayCommand(program);
   registerDemoCommand(program);
+  registerChatCommand(program);
 
   // No subcommand: show help rather than exiting silently — that is what a
   // first-time user (or a grader) types first.

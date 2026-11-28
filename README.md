@@ -69,6 +69,8 @@ agent memory export --out memory.json
 agent cost report --since 7d            # 成本审计
 agent grounding report                  # 接地审计（逐会话）
 agent replay --session <id>             # 重放真实会话，零 token
+agent chat                               # 交互式会话：改图不重画
+agent chat --script demo/chat-session.txt # 回放脚本（演示/测试）
 agent demo                              # 两幕离线演示
 pnpm eval:diagram -- --provider deepseek # 评测三个能力
 ```
@@ -90,6 +92,28 @@ pnpm eval:diagram -- --provider deepseek # 评测三个能力
 **成本路由**——按"记忆命中数 / 条件分支数 / 文本长度"预测所需档位，每一次都给出理由与预估；每次调用都过 `CostMeter`，`--budget` 超限直接中止。
 
 **幻觉门控**——把每个节点标签当作一条"声明"，与原文做字符/二元组比对，输出接地率与未支持清单。注意它**不会替你改图**，只报告；是否放行由阈值决定（默认 85%）。
+
+## 会话级记忆：`agent chat`
+
+REPL 里一个进程跑多轮，会话上下文不丢。关键在第二句：它**恢复已存的 FlowSpec**，在 IR 上改一个节点，而不是从头重画。
+
+```text
+> 帮我画一个用户注册流程，包含邮箱验证
+◆ 路由决策... Tier 3 → deepseek-v4-pro
+◆ 写入记忆... Semantic +4 · Procedural +1 · Working +1 · Episodic +1
+✓ 完成  diagram d_074d626a
+
+> /rename email 短信验证
+◆ 计划: 恢复 d_074d626a (rev 1) → 重命名节点 email → "短信验证" → 重新校验 → 重新接地 → 保存为 rev 2
+◆ 验证... 第 1 轮: 语法 ✓ | lint ✓
+  合计 $0  tokens 0/0  [本地编辑: 未调用模型]        ← 改一个节点，零成本
+```
+
+命令：`/show` `/rename` `/shape` `/connect` `/remove` `/resume <id>` `/save` `/memory` `/help` `/quit`。
+
+诚实说明：`/rename` 这类是**确定性命令**，真的不花钱；如果你用自然语言说「把邮箱验证改成短信验证」，把这句解析成一个编辑操作仍需一次模型调用（输入只有 spec + 一句话，比整篇重生成便宜一个数量级），当前版本**没有**实现自然语言改图。
+
+`--script` 按行回放，`-` 从 stdin 读，`#` 开头的行作为旁白打印——路演排练与自动化测试都靠它。
 
 ## 评测
 
@@ -124,8 +148,8 @@ memoryNetCost = baselineCost − memoryCost − memoryWriteCost
 
 ```
 src/
-├── core/           # UI 无关、零 IO：事件、类型、IR、校验、发射、记忆策略、成本、接地
-├── application/    # 稳定服务接口 + 存储（SQLite 记忆、vault 文件、会话日志）
+├── core/           # UI 无关、零 IO：事件、类型、IR（发射/校验/编辑）、记忆策略、成本、接地
+├── application/    # 稳定服务接口 + 存储（SQLite 记忆与 diagrams、vault 文件、会话日志）
 ├── adapters/cli/   # commander 命令 + 事件渲染（唯一碰 chalk/stdout 的地方）
 └── eval/           # 评测脚本
 ```
@@ -147,8 +171,9 @@ src/
 - **接地是启发式**：同义改写会误报，长实体可能漏报；不覆盖边上的条件分支。详见 `docs/adr/0004`。
 - **价格表是人工假设值**，见 `src/core/cost/pricing.ts` 顶部与 `docs/adr/0005`；引用成本前请核对官方价目。
 - **密钥保护是文件级**：AES-256-GCM + 文件权限，防"被翻文件/误提交 git"，防不了拿到你 Windows 用户令牌的攻击者。
-- **episodic 层与 REPL（`agent chat`）尚未实现**；`agent grounding report` 目前读会话日志中的接地事件，尚未提供按 diagram id 的独立查询。
-- **检索是关键词/二元组**，不是向量检索；数据集大时需要替换 `src/core/memory/rank.ts`。
+- **episodic 记忆存的是"发生过什么"**：episodic 行只记摘要并指向 `diagrams` 表；删掉某张图不会连带删掉历史事实，反之亦然。
+- **自然语言改图未实现**：`agent chat` 目前只支持确定性编辑命令（`/rename` 等），见 `docs/adr/0006`。
+- **检索是关键词/二元组**，不是向量检索；本机没有可达的 embedding 模型，硬做只会得到"看起来像向量"的假东西。
 
 ## 开发
 

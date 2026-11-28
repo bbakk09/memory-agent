@@ -1,0 +1,11 @@
+# 第一幕：从一句话生成（会调用模型或 mock）
+帮我画一个用户注册流程，包含邮箱验证、设置密码、注册完成
+/show
+# 第二幕：改一个节点标签 —— 恢复 FlowSpec 后做字符串级修改，不调用模型
+/rename start 开始注册
+/show
+# 第三幕：保存产物
+/save ./out/chat-demo.mmd
+# 第四幕：看一眼记忆
+/memory
+/quit

@@ -32,6 +32,8 @@ export interface DiagramRequest {
   noMemory?: boolean;
   maxRounds?: number;
   groundingThreshold?: number;
+  /** Reuse a session (REPL) instead of starting a new one. */
+  sessionId?: string;
   /** Offline only: replay these FlowSpecs in order instead of running the rules. */
   script?: FlowSpec[];
 }
@@ -98,7 +100,7 @@ export function newSessionId(): string {
 }
 
 export async function* streamDiagram(request: DiagramRequest): AsyncGenerator<AgentEvent> {
-  const sessionId = newSessionId();
+  const sessionId = request.sessionId ?? newSessionId();
   const paths = resolvePaths();
   const run = await prepareRun(request, sessionId);
   const log = await openSessionLog(paths.sessionsDir, sessionId);

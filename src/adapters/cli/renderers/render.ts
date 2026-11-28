@@ -175,7 +175,12 @@ export class CliRenderer {
       cost.budgetUsd === undefined
         ? ""
         : ` / 预算 ${money(cost.budgetUsd)} (${((cost.totalUsd / cost.budgetUsd) * 100).toFixed(0)}%)`;
-    const source = cost.source === "mock" ? chalk.yellow(" [mock: 未调用真实模型]") : "";
+    const source =
+      cost.source === "mock"
+        ? chalk.yellow(" [mock: 未调用真实模型]")
+        : cost.source === "local"
+          ? chalk.cyan(" [本地编辑: 未调用模型]")
+          : "";
     this.out.write(
       `  合计 ${chalk.bold(money(cost.totalUsd))}${budget}  tokens ${cost.tokens.input}/${cost.tokens.output}${source}\n`,
     );

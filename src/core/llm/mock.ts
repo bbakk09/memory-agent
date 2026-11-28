@@ -21,16 +21,30 @@ import {
 const DECISION_START = /^(如果|若|是否|当|一旦)/;
 
 function splitClauses(text: string): string[] {
-  return text
+  const cleaned = text
     .replace(/\r/g, "")
-    .split(/[。；;!?！？\n]|->|→/)
-    .map((line) =>
-      line
-        .replace(/^[\s#>*\-·•\d.、)）]+/, "")
-        .replace(/^备注[:：]?/u, "")
-        .trim(),
-    )
-    .filter((line) => line.length >= 2);
+    .split(/[。；;!?！？\n]|->|→/);
+
+  const clauses: string[] = [];
+  for (const sentence of cleaned) {
+    const trimmed = sentence
+      .replace(/^[\s#>*\-·•\d.、)）]+/, "")
+      .replace(/^(帮我|请|麻烦)?(画|画一个|生成|做一个|做个)?(一个)?/u, "")
+      .replace(/^备注[:：]?/u, "")
+      .trim();
+    if (trimmed.length < 2) continue;
+
+    // A conditional sentence must stay intact; a list of steps should not.
+    if (/^(如果|若|当|一旦)/u.test(trimmed)) {
+      clauses.push(trimmed);
+      continue;
+    }
+    for (const part of trimmed.split(/[、,，]/)) {
+      const piece = part.trim();
+      if (piece.length >= 2) clauses.push(piece);
+    }
+  }
+  return clauses;
 }
 
 function toId(index: number, label: string): string {
@@ -77,7 +91,7 @@ export function ruleBasedSpec(requirements: string): FlowSpec {
   return {
     version: 1,
     kind: "flowchart",
-    title: firstClause.slice(0, 20),
+    title: shorten(firstClause, 20),
     nodes,
     edges,
     meta: { promptVersion: "mock-rules" },

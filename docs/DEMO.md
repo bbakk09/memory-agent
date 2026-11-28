@@ -41,6 +41,24 @@ agent diagram generate --from ./eval/diagrams/payment-retry.md --budget 0.05
 
 看点：`Tier 3 → deepseek-v4-pro`、`tokens ...`、`合计 $0.0xxx / 预算 $0.05`。
 
+## 第二幕替补（约 40 秒）：会话级记忆，改图零成本
+
+网络不稳或想强调"记忆"时，用这个替代真实调用：
+
+```powershell
+agent chat --script demo/chat-session.txt
+```
+
+看点：
+
+1. 第一段生成后 `写入记忆... Episodic +1`（episodic 层第一次出现在屏幕上）。
+2. `/rename start 开始注册` 之后 `计划: 恢复 d_xxx (rev 1) → 重命名 … → 保存为 rev 2`。
+3. 结尾 `合计 $0  tokens 0/0  [本地编辑: 未调用模型]` —— **改一个节点不花钱**。
+
+一句话：**"它不是把旧图当图片，而是把旧结构取回来改。"**
+
+真实交互（非脚本）用 `agent chat` 直接进 REPL，键 `/help` 看命令。
+
 ## 第三幕（约 20 秒）：审计
 
 ```powershell
