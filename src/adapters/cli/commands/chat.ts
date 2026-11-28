@@ -130,7 +130,7 @@ async function renderTurn(
   parsed: Extract<Parsed, { kind: "generate" } | { kind: "edit" }>,
   provider: ProviderChoice,
 ): Promise<void> {
-  const renderer = new CliRenderer();
+  const renderer = new CliRenderer(process.stdout, { showChunks: false });
   let final: Extract<AgentEvent, { type: "final" }> | undefined;
 
   const turn =

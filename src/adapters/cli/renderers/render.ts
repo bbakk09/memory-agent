@@ -8,7 +8,16 @@
 import chalk from "chalk";
 
 import type { AgentEvent } from "../../../core/events.ts";
-import type { CostSummary, GroundingReport } from "../../../core/types.ts";
+import type { CostSummary, FlowSpec, GroundingReport } from "../../../core/types.ts";
+
+export interface RendererOptions {
+  /**
+   * When true, stream the raw model output token by token. Generation commands
+   * keep it on (it is part of the pitch); narrative commands (`demo`, `chat`)
+   * turn it off so the screen stays readable and screenshot-friendly.
+   */
+  showChunks?: boolean;
+}
 
 const TIER_LABEL: Record<string, string> = {
   working: "Working",
@@ -29,12 +38,15 @@ function padTier(tier: string): string {
 
 export class CliRenderer {
   private readonly out: NodeJS.WriteStream;
+  private readonly showChunks: boolean;
   private streaming = false;
+  private chunkHeaderPrinted = false;
   private queryHeaderPrinted = false;
   private readonly startTime = Date.now();
 
-  constructor(out: NodeJS.WriteStream = process.stdout) {
+  constructor(out: NodeJS.WriteStream = process.stdout, options: RendererOptions = {}) {
     this.out = out;
+    this.showChunks = options.showChunks ?? true;
   }
 
   private endStream(): void {
@@ -92,15 +104,20 @@ export class CliRenderer {
         return;
       }
       case "generate-chunk": {
-        if (!this.streaming) {
+        if (!this.chunkHeaderPrinted) {
           this.step("生成 FlowSpec...");
-          this.streaming = true;
+          this.chunkHeaderPrinted = true;
         }
-        this.out.write(chalk.dim(event.content));
+        if (this.showChunks) {
+          this.streaming = true;
+          this.out.write(chalk.dim(event.content));
+        }
         return;
       }
       case "ir-ready": {
-        this.step("IR 就绪");
+        const spec = event.spec as FlowSpec;
+        this.endStream();
+        this.step(`IR 就绪：${spec.nodes.length} 节点 / ${spec.edges.length} 边`);
         return;
       }
       case "validation": {

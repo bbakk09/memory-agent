@@ -12,8 +12,8 @@ import { CliRenderer } from "../renderers/render.ts";
 /**
  * A deterministic two-act demo that needs no API key.
  *
- * Act 1 exercises routing-from-scratch, one repair round (an isolated node plus a
- * fabricated "短信告警" step that grounding rejects), and memory writes.
+ * Act 1 exercises routing-from-scratch, one repair round (an isolated node), and
+ * a fabricated "短信告警" step that grounding rejects.
  * Act 2 runs the same business again: memory hits push routing down a tier.
  */
 const TEXT_ONE = [
@@ -126,7 +126,8 @@ async function runDemo(keep: boolean): Promise<number> {
       process.stdout.write(`${chalk.bold(`── ${index + 1}/${SCENARIOS.length} ${scenario.title}`)}\n`);
       process.stdout.write(chalk.dim(`   ${scenario.note}\n\n`));
 
-      const renderer = new CliRenderer();
+      // Compact rendering: the demo is a narrative, not a token stream.
+      const renderer = new CliRenderer(process.stdout, { showChunks: false });
       let final;
 
       for await (const event of streamDiagram({
