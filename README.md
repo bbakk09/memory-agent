@@ -193,6 +193,8 @@ pnpm lint            # 架构边界检查
 pnpm build           # 产出 dist/（打包用）
 ```
 
+两个远端（Gitee 为 origin，GitHub 为镜像）：`git pushall` 一次推两边的分支与标签（本地别名，等价于 `git push origin main && git push github main && git push origin --tags && git push github --tags`）。
+
 ## 许可
 
 MIT
