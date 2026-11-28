@@ -53,8 +53,8 @@ export class DeepSeekProvider implements ModelProvider {
     }
     this.apiKey = options.apiKey.trim();
     this.baseUrl = (options.baseUrl ?? "https://api.deepseek.com").replace(/\/+$/, "");
-    this.timeoutMs = options.timeoutMs ?? 90_000;
-    this.maxRetries = options.maxRetries ?? 2;
+    this.timeoutMs = options.timeoutMs ?? 150_000;
+    this.maxRetries = options.maxRetries ?? 1;
   }
 
   /** Cheap auth probe used by `agent auth add` before storing a key. */
@@ -87,34 +87,12 @@ export class DeepSeekProvider implements ModelProvider {
     let attempt = 0;
     for (;;) {
       try {
-        const response = await fetch(`${this.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(this.timeoutMs),
-        });
-
-        if (!response.ok) {
-          const detail = await response.text().catch(() => "");
-          const retryable = response.status === 429 || response.status >= 500;
-          throw new LlmError(
-            `HTTP ${response.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
-            { code: `E_HTTP_${response.status}`, status: response.status, retryable },
-          );
-        }
-
-        if (streaming && options.onDelta !== undefined) {
-          return await this.consumeStream(response, request.model, options.onDelta);
-        }
-        return await this.consumeJson(response, request.model);
+        return await this.attempt(body, request.model, options);
       } catch (error) {
         const isRetryable =
           error instanceof LlmError
             ? error.retryable
-            : error instanceof Error && /network|fetch failed|timeout/i.test(error.message);
+            : error instanceof Error && /network|fetch failed|timeout|aborted/i.test(error.message);
 
         if (!isRetryable || attempt >= this.maxRetries) {
           if (error instanceof LlmError) throw error;
@@ -126,6 +104,73 @@ export class DeepSeekProvider implements ModelProvider {
         attempt += 1;
         await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
       }
+    }
+  }
+
+  /**
+   * One HTTP attempt, guarded by a hard watchdog.
+   *
+   * `AbortSignal.timeout` alone proved insufficient: we observed a real server
+   * send headers, then go silent while the socket stayed open. The abort never
+   * surfaced through the body iterator and the CLI hung for 40 minutes. Racing
+   * against a rejecting timer guarantees the call settles; aborting the
+   * controller then closes the socket so the retry does not leave debris.
+   */
+  private async attempt(
+    body: Record<string, unknown>,
+    model: string,
+    options: CompleteOptions,
+  ): Promise<ChatResult> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const watchdog = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(
+          new LlmError(`请求超时（${this.timeoutMs}ms 内未完成）`, {
+            code: "E_TIMEOUT",
+            retryable: true,
+          }),
+        );
+      }, this.timeoutMs);
+    });
+
+    const onDelta = options.onDelta;
+    const work = (async (): Promise<ChatResult> => {
+      const response = await fetch(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        const retryable = response.status === 429 || response.status >= 500;
+        throw new LlmError(`HTTP ${response.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`, {
+          code: `E_HTTP_${response.status}`,
+          status: response.status,
+          retryable,
+        });
+      }
+
+      if (onDelta !== undefined) {
+        return await this.consumeStream(response, model, onDelta);
+      }
+      return await this.consumeJson(response, model);
+    })();
+
+    // The watchdog may win the race; keep the loser's rejection from escaping.
+    work.catch(() => {});
+
+    try {
+      return await Promise.race([work, watchdog]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 

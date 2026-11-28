@@ -199,6 +199,7 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
         syntaxOk: false,
         lintIssues: [{ code: "E_PARSE", message: detail, severity: "error" }],
         round,
+        willRepair: round < maxRounds,
       };
       if (round < maxRounds) {
         conversation = parseRepairMessages(result.content, round + 1);
@@ -209,14 +210,15 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
     }
 
     report = validateSpec(spec, { round });
+    const clean = report.syntaxOk && report.lintIssues.length === 0;
     yield {
       type: "validation",
       syntaxOk: report.syntaxOk,
       lintIssues: report.lintIssues,
       round,
+      willRepair: !clean && round < maxRounds,
     };
 
-    const clean = report.syntaxOk && report.lintIssues.length === 0;
     if (clean) break;
     if (round >= maxRounds) break;
 

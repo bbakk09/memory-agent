@@ -2,6 +2,25 @@
 
 本项目遵循语义化版本：新增能力升第二位（minor），修复与优化升第三位（patch）。
 
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- **`agent doctor`**：一条命令自检 Node 版本、密钥来源、记忆库与 schema、会话目录、SVG 渲染器与浏览器、目录可写性；`--json` 供脚本消费，`--probe` 做一次免费的远端密钥校验。
+- **Node 版本前置检查**（`src/adapters/cli/preflight.ts`）：低于 24 时给出可执行的升级提示，而不是一串语法错误栈。
+- **会话日志脱敏**：写入 JSONL 前把形如 `sk-...` 的串替换为 `sk-***REDACTED***`，防的是"模型回显或报错信息意外带出密钥"。
+- **评测集扩到 10 份**（`eval/diagrams/`）：订单、支付、退款、风控、库存、发票、物流、对账、优惠券、登录。
+- `pnpm verify`：typecheck + lint + test + build 一条命令。
+
+### Changed
+
+- `validation` 事件新增 `willRepair`：最后一轮仍有 lint 时不再谎称"→ 修复"，而是显示"已达修复上限，按当前结果继续"。
+
+### Fixed
+
+- mock provider 的修复轮次会从 system prompt 里的 JSON 示例开始解析，导致修复永远失败；现在只从"原始 JSON"标记之后取。
+- mock provider 生成节点 id 时，含相同数字的两条子句（如"< 200 元"与">= 200 元"）会撞成同一个 id，进而产生自环与重复边。
+
 ## [0.2.1] - 2026-11-28
 
 ### Changed

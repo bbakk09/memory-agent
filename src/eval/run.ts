@@ -19,6 +19,7 @@ import type { CostSummary, GroundingReport } from "../core/types.ts";
 
 interface RunResult {
   doc: string;
+  failed: boolean;
   rounds: number;
   firstRoundClean: boolean;
   groundingRate: number;
@@ -116,6 +117,7 @@ async function runOne(
 
   return {
     doc: doc.name,
+    failed: cost === undefined,
     rounds,
     firstRoundClean,
     groundingRate,
@@ -155,17 +157,32 @@ async function main(): Promise<void> {
     const withMemory: RunResult[] = [];
     let spent = 0;
 
-    for (const doc of docs) {
+    const progress = (label: string, index: number, total: number, doc: string): void => {
+      process.stderr.write(`[${label} ${index + 1}/${total}] ${doc} ...\n`);
+    };
+    const reportRun = (result: RunResult): void => {
+      process.stderr.write(
+        `    clean=${result.firstRoundClean} rounds=${result.rounds} ` +
+          `ground=${(result.groundingRate * 100).toFixed(0)}% hits=${result.memoryHits} ` +
+          `tier=${result.tier} $${result.costUsd.toFixed(6)}\n`,
+      );
+    };
+
+    for (const [index, doc] of docs.entries()) {
+      progress("baseline", index, docs.length, doc.name);
       const result = await runOne(doc, options, baselineDir, true);
       baseline.push(result);
+      reportRun(result);
       spent += result.costUsd;
       if (spent > options.maxCostUsd) {
         throw new Error(`评测成本 $${spent.toFixed(4)} 超过上限 $${options.maxCostUsd}，已中止`);
       }
     }
-    for (const doc of docs) {
+    for (const [index, doc] of docs.entries()) {
+      progress("memory", index, docs.length, doc.name);
       const result = await runOne(doc, options, memoryDir, false);
       withMemory.push(result);
+      reportRun(result);
       spent += result.costUsd;
       if (spent > options.maxCostUsd) {
         throw new Error(`评测成本 $${spent.toFixed(4)} 超过上限 $${options.maxCostUsd}，已中止`);
@@ -173,6 +190,8 @@ async function main(): Promise<void> {
     }
 
     const all = [...baseline, ...withMemory];
+    const completed = all.filter((run) => !run.failed);
+    const failed = all.filter((run) => run.failed);
     const baselineCost = baseline.reduce((sum, run) => sum + run.costUsd, 0);
     const memoryCost = withMemory.reduce((sum, run) => sum + run.costUsd, 0);
 
@@ -181,16 +200,20 @@ async function main(): Promise<void> {
       provider: options.provider,
       dataset: options.dataset,
       samples: docs.length,
-      firstRenderSuccessRate: round(mean(all.map((run) => (run.firstRoundClean ? 1 : 0)))),
-      avgRepairRounds: round(mean(all.map((run) => Math.max(0, run.rounds - 1)))),
-      groundingRate: round(mean(all.map((run) => run.groundingRate))),
+      runs: all.length,
+      failedRuns: failed.map((run) => run.doc),
+      firstRenderSuccessRate: round(mean(completed.map((run) => (run.firstRoundClean ? 1 : 0)))),
+      avgRepairRounds: round(mean(completed.map((run) => Math.max(0, run.rounds - 1)))),
+      groundingRate: round(mean(completed.map((run) => run.groundingRate))),
       avgCostPerTask: round(mean(all.map((run) => run.costUsd)), 6),
-      memoryHitRate: round(mean(withMemory.map((run) => (run.memoryHits > 0 ? 1 : 0)))),
+      memoryHitRate: round(
+        mean(withMemory.filter((run) => !run.failed).map((run) => (run.memoryHits > 0 ? 1 : 0))),
+      ),
       memoryNetCost: round(baselineCost - memoryCost, 6),
       baselineCostUsd: round(baselineCost, 6),
       memoryCostUsd: round(memoryCost, 6),
       totalSpentUsd: round(spent, 6),
-      runs: { baseline, withMemory },
+      runsDetail: { baseline, withMemory },
     };
 
     if (options.json) {
@@ -210,6 +233,11 @@ async function main(): Promise<void> {
         ? `  (baseline $${report.baselineCostUsd.toFixed(6)} - memory $${report.memoryCostUsd.toFixed(6)})\n`
         : `  ⚠ 记忆是净负担（baseline $${report.baselineCostUsd.toFixed(6)} - memory $${report.memoryCostUsd.toFixed(6)}）\n`,
     );
+    if (report.failedRuns.length > 0) {
+      process.stdout.write(
+        `\n⚠ 失败 ${report.failedRuns.length} 次（超时/网络）：${report.failedRuns.join(", ")}\n`,
+      );
+    }
     if (options.provider === "mock") {
       process.stdout.write("\n注意：mock provider 成本恒为 0，以上成本类指标无意义；真实数字请加 --provider deepseek\n");
     }

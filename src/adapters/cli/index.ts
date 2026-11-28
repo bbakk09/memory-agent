@@ -9,6 +9,7 @@ import { registerChatCommand } from "./commands/chat.ts";
 import { registerCostCommand } from "./commands/cost.ts";
 import { registerDemoCommand } from "./commands/demo.ts";
 import { registerDiagramCommand } from "./commands/diagram.ts";
+import { registerDoctorCommand } from "./commands/doctor.ts";
 import { registerGroundingCommand } from "./commands/grounding.ts";
 import { registerMemoryCommand } from "./commands/memory.ts";
 import { registerReplayCommand } from "./commands/replay.ts";
@@ -51,6 +52,7 @@ export async function runCli(argv: string[]): Promise<void> {
   registerReplayCommand(program);
   registerDemoCommand(program);
   registerChatCommand(program);
+  registerDoctorCommand(program);
 
   // No subcommand: show help rather than exiting silently — that is what a
   // first-time user (or a grader) types first.

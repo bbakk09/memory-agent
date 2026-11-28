@@ -124,7 +124,9 @@ export class CliRenderer {
         const lint =
           event.lintIssues.length === 0
             ? chalk.green("lint ✓")
-            : chalk.yellow(`lint: ${event.lintIssues.length} 个问题 → 修复`);
+            : event.willRepair === false
+              ? chalk.yellow(`lint: ${event.lintIssues.length} 个问题（已达修复上限，按当前结果继续）`)
+              : chalk.yellow(`lint: ${event.lintIssues.length} 个问题 → 修复`);
         const syntax = event.syntaxOk ? chalk.green("语法 ✓") : chalk.red("语法 ✗");
         this.step(`验证... 第 ${event.round} 轮: ${syntax} | ${lint}`);
         for (const issue of event.lintIssues.slice(0, 4)) {

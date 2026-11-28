@@ -1,6 +1,6 @@
 {
   "name": "agent-cli",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "CLI-first BYOK agent: smart memory, cost routing and grounding checks for Mermaid flowcharts",
   "type": "module",
   "bin": {
@@ -20,6 +20,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/**/*.test.ts\"",
     "lint": "node scripts/check-boundaries.mjs",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "eval:diagram": "node src/eval/run.ts",
     "prepack": "pnpm build"
   },

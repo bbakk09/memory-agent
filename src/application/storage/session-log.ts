@@ -12,6 +12,17 @@ import { dirname, join } from "node:path";
 
 import type { EventEnvelope } from "../../core/events.ts";
 
+/**
+ * Defence in depth: nothing should ever put a key into an event, but if a model
+ * echoes one back or an error message embeds it, the log on disk must not keep
+ * it. Redaction happens at write time, so an already-written session is untouched.
+ */
+const SECRET_PATTERN = /sk-[A-Za-z0-9_-]{16,}/g;
+
+export function redactSecrets(line: string): string {
+  return line.replace(SECRET_PATTERN, "sk-***REDACTED***");
+}
+
 export interface SessionLog {
   sessionId: string;
   file: string;
@@ -27,7 +38,8 @@ export async function openSessionLog(sessionsDir: string, sessionId: string): Pr
     sessionId,
     file,
     async append(envelope) {
-      await appendFile(file, `${JSON.stringify(envelope)}\n`, "utf8");
+      const line = redactSecrets(JSON.stringify(envelope));
+      await appendFile(file, `${line}\n`, "utf8");
     },
     async close() {
       // nothing to flush: appendFile is awaited per event, which is slower than a

@@ -49,13 +49,70 @@ function splitClauses(text: string): string[] {
 
 function toId(index: number, label: string): string {
   const ascii = label.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-  return ascii.length >= 2 ? `n_${ascii}`.slice(0, 24) : `n${index + 1}`;
+  // The index prefix is mandatory: two clauses that share a number ("< 200 元"
+  // and ">= 200 元") would otherwise collapse onto the same id.
+  return ascii.length >= 2 ? `n${index + 1}_${ascii}`.slice(0, 24) : `n${index + 1}`;
 }
 
 /** Shorten a clause to something a flowchart box can hold. */
 function shorten(clause: string, max = 22): string {
   const head = clause.split(/[，,：:]/)[0]?.trim() ?? clause;
   return head.length <= max ? head : `${head.slice(0, max)}…`;
+}
+
+const REPAIR_HINT = /上一次输出的 FlowSpec|修复尝试|没有通过校验/;
+
+/**
+ * Repairs the spec quoted in a repair prompt instead of re-deriving it from
+ * prose. Without this the offline provider would "repair" by inventing a new
+ * diagram from the repair text itself, which makes the baseline meaningless.
+ */
+function repairFromMessages(messages: { role: string; content: string }[]): FlowSpec | undefined {
+  const lastUser = [...messages].reverse().find((message) => message.role === "user");
+  if (lastUser === undefined) return undefined;
+
+  const text = lastUser.content;
+  if (!REPAIR_HINT.test(text)) return undefined;
+
+  // Start after the "原始 JSON：" marker: the system prompt also contains a JSON
+  // schema example, and matching from the first `{` in the whole conversation
+  // would parse that instead of the spec being repaired.
+  const marker = text.indexOf("原始 JSON");
+  const start = marker === -1 ? text.indexOf("{") : text.indexOf("{", marker);
+  if (start === -1) return undefined;
+
+  const json = /\{[\s\S]*\}/.exec(text.slice(start))?.[0];
+  if (json === undefined) return undefined;
+
+  let parsed: FlowSpec;
+  try {
+    parsed = JSON.parse(json) as FlowSpec;
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) return undefined;
+
+  // Minimal deterministic fix for the lints the validator reports: connect any
+  // node with no incident edge to its predecessor and to the terminal node.
+  const nodes = parsed.nodes.map((node) => ({ ...node }));
+  const edges = parsed.edges.map((edge) => ({ ...edge }));
+  const touched = new Set<string>();
+  for (const edge of edges) {
+    touched.add(edge.from);
+    touched.add(edge.to);
+  }
+  const terminal = nodes.find((node) => node.id === "end") ?? nodes.at(-1);
+
+  for (const [index, node] of nodes.entries()) {
+    if (touched.has(node.id)) continue;
+    const previous = nodes[index - 1];
+    if (previous !== undefined) edges.push({ from: previous.id, to: node.id });
+    if (terminal !== undefined && terminal.id !== node.id) {
+      edges.push({ from: node.id, to: terminal.id });
+    }
+  }
+
+  return { ...parsed, nodes, edges };
 }
 
 export function ruleBasedSpec(requirements: string): FlowSpec {
@@ -122,16 +179,21 @@ export class MockProvider implements ModelProvider {
       const picked = scripted[index];
       spec = picked ?? ruleBasedSpec("");
     } else {
-      // Only the requirements block is source text. Everything after the
-      // "已知事实（来自记忆…）" marker is retrieved memory and must not be read
-      // back as if the user had written it (that fabricates nodes).
-      const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
-      const raw = lastUser?.content ?? "";
-      const markerIndex = raw.indexOf("已知事实");
-      const requirements = (markerIndex === -1 ? raw : raw.slice(0, markerIndex))
-        .replace(/^需求文本：\s*/u, "")
-        .trim();
-      spec = ruleBasedSpec(requirements);
+      const repaired = repairFromMessages(request.messages);
+      if (repaired !== undefined) {
+        spec = repaired;
+      } else {
+        // Only the requirements block is source text. Everything after the
+        // "已知事实（来自记忆…）" marker is retrieved memory and must not be read
+        // back as if the user had written it (that fabricates nodes).
+        const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
+        const raw = lastUser?.content ?? "";
+        const markerIndex = raw.indexOf("已知事实");
+        const requirements = (markerIndex === -1 ? raw : raw.slice(0, markerIndex))
+          .replace(/^需求文本：\s*/u, "")
+          .trim();
+        spec = ruleBasedSpec(requirements);
+      }
     }
     this.callIndex += 1;
 

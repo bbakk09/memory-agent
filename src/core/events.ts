@@ -35,7 +35,7 @@ export type AgentEvent =
   | { type: "routing"; decision: RoutingDecision }
   | { type: "generate-chunk"; content: string }
   | { type: "ir-ready"; spec: unknown }
-  | { type: "validation"; syntaxOk: boolean; lintIssues: ValidationIssue[]; round: number }
+  | { type: "validation"; syntaxOk: boolean; lintIssues: ValidationIssue[]; round: number; willRepair?: boolean }
   | { type: "grounding"; report: GroundingReport }
   | { type: "cost-tick"; tokens: number; cumulativeCost: number }
   | { type: "render"; mmdPath: string; svgPath?: string }

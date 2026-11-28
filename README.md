@@ -47,6 +47,8 @@ node src/index.ts diagram generate --from ./eval/diagrams/payment-retry.md
 ## 命令一览
 
 ```bash
+agent doctor                            # 自检环境：Node / 密钥 / 记忆库 / 渲染器 / 目录权限
+
 agent auth add --provider deepseek      # 交互式输入（不回显），先校验再加密落盘
 agent auth add --key-stdin < key.txt   # CI/脚本用，从 stdin 读，不落交互提示
 agent auth list
@@ -122,6 +124,8 @@ pnpm eval:diagram -- --provider mock      # 免费、确定性，适合 CI
 pnpm eval:diagram -- --provider deepseek  # 真实数字，真实花费
 ```
 
+数据集是 `eval/diagrams/` 下的 10 份需求文档（订单、支付、退款、风控、库存、发票、物流、对账、优惠券、登录）。
+
 每份文档跑两遍：关记忆（baseline）与开记忆（顺跑，后一份能命中前一份），因此：
 
 ```
@@ -179,6 +183,7 @@ src/
 
 ```bash
 pnpm dev -- demo     # 直接跑 TS
+pnpm verify          # typecheck + lint + test + build，一条命令
 pnpm typecheck       # tsc --noEmit
 pnpm test            # node:test
 pnpm lint            # 架构边界检查
