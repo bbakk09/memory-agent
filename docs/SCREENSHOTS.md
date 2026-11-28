@@ -51,10 +51,11 @@ $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size(110, 32)
    - 如果要公开发布，建议在 `C:\demo\` 这类中性目录里 clone 一份再拍，或者拍完裁掉路径行。
 2. **`--json` 输出太长**，一张截图装不下。要拍 JSON，先落盘再打开：
    ```powershell
-   agent diagram generate --from ./eval/diagrams/user-login.md --json > out\result.json
+   agent diagram generate --from ./eval/diagrams/user-login.md --json | Out-File -Encoding utf8 out\result.json
    code .\out\result.json      # 或 notepad
    ```
    拍编辑器里的格式化 JSON，比拍终端里的滚动输出清晰得多。
+   ⚠ 别用 `>` 重定向：PowerShell 5.1 会写成 UTF-16LE，得到的 JSON 带 BOM、宽字符，`JSON.parse` 直接报错。
 3. **动画/进度残影**：`ora` 的 spinner 在截图软件抓帧时可能留下半行。拍之前等命令跑完、提示符回到 `>`，再按截图键。
 
 ## 一页纸的拍摄流程
