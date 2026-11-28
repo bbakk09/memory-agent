@@ -2,6 +2,9 @@
 
 把一份需求文档变成**经过校验的 Mermaid 流程图**，并在终端里把三件事说清楚：**记忆命中了几条、为什么选这一档模型、哪条声明没有原文依据、花了多少钱**。
 
+> 仓库：Gitee <https://gitee.com/newstarkk23/memory-agent> · GitHub 镜像 <https://github.com/bbakk09/memory-agent>
+> 当前版本 `v0.3.0`，变更见 [CHANGELOG.md](CHANGELOG.md)，实测数字见 [docs/EVIDENCE.md](docs/EVIDENCE.md)。
+
 CLI 优先是刻意的选择：这三个能力的本质是**决策过程**，而决策过程在终端里以流式日志和 `--json` 结构化输出呈现，比在图形界面里更直接、更可审计。`core` 与渲染层严格分离，未来接 GUI 只是新增一个 adapter。
 
 ## 60 秒上手
