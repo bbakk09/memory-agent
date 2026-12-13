@@ -29,13 +29,15 @@ export class LlmError extends Error {
 export interface DeepSeekOptions {
   apiKey: string;
   baseUrl?: string;
-  /** Per-request timeout in ms. */
+  /** Hard deadline for one HTTP attempt in ms. */
   timeoutMs?: number;
+  /** Abort when no bytes arrive for this long — a stalled socket, not slow thinking. */
+  idleTimeoutMs?: number;
   maxRetries?: number;
 }
 
 interface ChatCompletionChunk {
-  choices?: { delta?: { content?: string } }[];
+  choices?: { delta?: { content?: string; reasoning_content?: string } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
@@ -45,6 +47,7 @@ export class DeepSeekProvider implements ModelProvider {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
+  private readonly idleTimeoutMs: number;
   private readonly maxRetries: number;
 
   constructor(options: DeepSeekOptions) {
@@ -54,6 +57,7 @@ export class DeepSeekProvider implements ModelProvider {
     this.apiKey = options.apiKey.trim();
     this.baseUrl = (options.baseUrl ?? "https://api.deepseek.com").replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? 150_000;
+    this.idleTimeoutMs = options.idleTimeoutMs ?? 30_000;
     this.maxRetries = options.maxRetries ?? 1;
   }
 
@@ -122,19 +126,34 @@ export class DeepSeekProvider implements ModelProvider {
     options: CompleteOptions,
   ): Promise<ChatResult> {
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let rejectIdle: ((error: Error) => void) | undefined;
 
+    const abortWith = (message: string, code: string): LlmError => {
+      controller.abort();
+      return new LlmError(message, { code, retryable: true });
+    };
+
+    // Total deadline for one attempt.
     const watchdog = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(
-          new LlmError(`请求超时（${this.timeoutMs}ms 内未完成）`, {
-            code: "E_TIMEOUT",
-            retryable: true,
-          }),
-        );
+      timeoutTimer = setTimeout(() => {
+        reject(abortWith(`请求超时（${this.timeoutMs}ms 内未完成）`, "E_TIMEOUT"));
       }, this.timeoutMs);
     });
+
+    // A silent socket is a different failure from a model that thinks for a
+    // long time, so it gets its own timer, re-armed every time data arrives.
+    const idle = new Promise<never>((_resolve, reject) => {
+      rejectIdle = reject;
+    });
+    const touch = (): void => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        rejectIdle?.(abortWith(`连接空闲超过 ${this.idleTimeoutMs}ms（未收到任何数据）`, "E_IDLE_TIMEOUT"));
+      }, this.idleTimeoutMs);
+    };
+    touch();
 
     const onDelta = options.onDelta;
     const work = (async (): Promise<ChatResult> => {
@@ -147,6 +166,7 @@ export class DeepSeekProvider implements ModelProvider {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      touch();
 
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
@@ -159,18 +179,19 @@ export class DeepSeekProvider implements ModelProvider {
       }
 
       if (onDelta !== undefined) {
-        return await this.consumeStream(response, model, onDelta);
+        return await this.consumeStream(response, model, onDelta, touch, options.onProgress);
       }
       return await this.consumeJson(response, model);
     })();
 
-    // The watchdog may win the race; keep the loser's rejection from escaping.
+    // The watchdogs may win the race; keep the loser's rejection from escaping.
     work.catch(() => {});
 
     try {
-      return await Promise.race([work, watchdog]);
+      return await Promise.race([work, watchdog, idle]);
     } finally {
-      if (timer !== undefined) clearTimeout(timer);
+      if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
     }
   }
 
@@ -193,6 +214,8 @@ export class DeepSeekProvider implements ModelProvider {
     response: Response,
     model: string,
     onDelta: (delta: string) => void,
+    touch: () => void,
+    onProgress: ((info: { reasoningChars: number; contentChars: number }) => void) | undefined,
   ): Promise<ChatResult> {
     if (response.body === null) {
       throw new LlmError("streaming response has no body", { code: "E_EMPTY_STREAM" });
@@ -201,10 +224,12 @@ export class DeepSeekProvider implements ModelProvider {
     const decoder = new TextDecoder();
     let buffer = "";
     let content = "";
+    let reasoningChars = 0;
     let inputTokens = 0;
     let outputTokens = 0;
 
     for await (const raw of response.body) {
+      touch();
       buffer += decoder.decode(raw, { stream: true });
       let newline = buffer.indexOf("\n");
       while (newline !== -1) {
@@ -225,10 +250,17 @@ export class DeepSeekProvider implements ModelProvider {
 
         // Keep-alive and role-only chunks carry `content: null`; a truthy check
         // on `!== undefined` would then crash on `.length`.
+        const reasoning = parsed.choices?.[0]?.delta?.reasoning_content;
+        if (typeof reasoning === "string" && reasoning.length > 0) {
+          reasoningChars += reasoning.length;
+          onProgress?.({ reasoningChars, contentChars: content.length });
+        }
+
         const delta = parsed.choices?.[0]?.delta?.content;
         if (typeof delta === "string" && delta.length > 0) {
           content += delta;
           onDelta(delta);
+          onProgress?.({ reasoningChars, contentChars: content.length });
         }
         const usage = parsed.usage;
         if (usage !== undefined && usage !== null) {

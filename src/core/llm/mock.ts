@@ -199,8 +199,11 @@ export class MockProvider implements ModelProvider {
 
     const content = JSON.stringify(spec);
     // Simulate streaming so the CLI renderer is exercised identically offline.
+    let written = 0;
     for (const piece of chunk(content, 24)) {
+      written += piece.length;
       options.onDelta?.(piece);
+      options.onProgress?.({ reasoningChars: 0, contentChars: written });
     }
 
     return {

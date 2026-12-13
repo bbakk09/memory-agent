@@ -63,6 +63,14 @@ function parseRepairMessages(raw: string, attempt: number): { role: "system" | "
   ];
 }
 
+type ChannelItem =
+  | { kind: "delta"; text: string }
+  | {
+      kind: "progress";
+      info: { reasoningChars: number; contentChars: number };
+      elapsedMs: number;
+    };
+
 export async function* generateDiagram(options: GenerateOptions): AsyncGenerator<AgentEvent> {
   const { requirements, provider, meter } = options;
   const promptVersion = options.promptVersion ?? PROMPT_VERSION;
@@ -136,10 +144,21 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
   let report: ValidationReport | undefined;
 
   for (let round = 1; round <= maxRounds; round += 1) {
-    const channel = new Channel<string>();
+    const channel = new Channel<ChannelItem>();
+    const roundStartedAt = Date.now();
+    let lastProgressAt = 0;
     const pending = provider.complete(
       { messages: conversation, model: decision.model, temperature: 0 },
-      { onDelta: (delta) => channel.push(delta) },
+      {
+        onDelta: (delta) => channel.push({ kind: "delta", text: delta }),
+        onProgress: (info) => {
+          // Throttle: the provider reports every chunk, the UI needs ~5 Hz.
+          const now = Date.now();
+          if (now - lastProgressAt < 200) return;
+          lastProgressAt = now;
+          channel.push({ kind: "progress", info, elapsedMs: now - roundStartedAt });
+        },
+      },
     );
     const settled = pending.then(
       () => channel.close(),
@@ -147,9 +166,18 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
     );
 
     for (;;) {
-      const delta = await channel.next();
-      if (delta === undefined) break;
-      yield { type: "generate-chunk", content: delta };
+      const item = await channel.next();
+      if (item === undefined) break;
+      if (item.kind === "delta") {
+        yield { type: "generate-chunk", content: item.text };
+      } else {
+        yield {
+          type: "progress",
+          elapsedMs: item.elapsedMs,
+          reasoningChars: item.info.reasoningChars,
+          contentChars: item.info.contentChars,
+        };
+      }
     }
 
     let result;
@@ -197,7 +225,8 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
       yield {
         type: "validation",
         syntaxOk: false,
-        lintIssues: [{ code: "E_PARSE", message: detail, severity: "error" }],
+        errors: [{ code: "E_PARSE", message: detail, severity: "error" }],
+        lintIssues: [],
         round,
         willRepair: round < maxRounds,
       };
@@ -214,6 +243,7 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
     yield {
       type: "validation",
       syntaxOk: report.syntaxOk,
+      errors: report.errors,
       lintIssues: report.lintIssues,
       round,
       willRepair: !clean && round < maxRounds,
@@ -227,6 +257,21 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
 
   if (spec === undefined) {
     yield { type: "error", code: "E_NO_SPEC", message: "模型未产出可用的 FlowSpec", recoverable: false };
+    return;
+  }
+
+  // An empty diagram is a failure, not a result: it usually means the input was
+  // not a flow description at all (e.g. "你是什么模型"), or the model answered in
+  // prose instead of the requested JSON.
+  if (spec.nodes.length === 0 || (report !== undefined && !report.syntaxOk)) {
+    yield {
+      type: "error",
+      code: "E_EMPTY_RESULT",
+      message:
+        "模型没有返回可用的流程图。这句输入可能不是流程图需求（比如在询问模型自身），" +
+        "或模型没有按要求输出 FlowSpec JSON。换一种描述再试，或加 --provider mock 先验证链路。",
+      recoverable: false,
+    };
     return;
   }
 

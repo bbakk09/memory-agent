@@ -60,14 +60,18 @@ export function buildRepairMessages(
   report: ValidationReport,
   attempt: number,
 ): LlmMessage[] {
+  const problems = report.syntaxOk ? report.lintIssues : report.errors;
+  const heading = report.syntaxOk
+    ? "没有结构性错误，但存在以下风格问题，请一并修正："
+    : "存在结构性错误，必须修复后再输出：";
+
   const lines: string[] = [
     `上一次输出的 FlowSpec 没有通过校验（第 ${report.round} 轮）。`,
     `原始 JSON：\n${JSON.stringify(spec)}`,
-    report.syntaxOk
-      ? "没有结构性错误，但存在以下风格问题，请一并修正："
-      : "存在结构性错误，必须修复后再输出：",
-    ...report.lintIssues.map((issue) => `- [${issue.severity}] ${issue.code}: ${issue.message}`),
+    heading,
+    ...problems.map((issue) => `- [${issue.severity}] ${issue.code}: ${issue.message}`),
   ];
+  if (problems.length === 0) lines.push("- 输出无法构成有效流程图");
   lines.push(`这是第 ${attempt} 次修复尝试。只输出修复后的完整 JSON，不要输出别的。`);
   return [
     { role: "system", content: SYSTEM },

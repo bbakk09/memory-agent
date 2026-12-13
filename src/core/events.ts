@@ -34,8 +34,22 @@ export type AgentEvent =
     }
   | { type: "routing"; decision: RoutingDecision }
   | { type: "generate-chunk"; content: string }
+  | {
+      /** Heartbeat while the model is thinking; keeps the screen alive. */
+      type: "progress";
+      elapsedMs: number;
+      reasoningChars: number;
+      contentChars: number;
+    }
   | { type: "ir-ready"; spec: unknown }
-  | { type: "validation"; syntaxOk: boolean; lintIssues: ValidationIssue[]; round: number; willRepair?: boolean }
+  | {
+      type: "validation";
+      syntaxOk: boolean;
+      errors: ValidationIssue[];
+      lintIssues: ValidationIssue[];
+      round: number;
+      willRepair?: boolean;
+    }
   | { type: "grounding"; report: GroundingReport }
   | { type: "cost-tick"; tokens: number; cumulativeCost: number }
   | { type: "render"; mmdPath: string; svgPath?: string }

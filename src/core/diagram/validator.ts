@@ -131,6 +131,7 @@ export function validateSpec(spec: FlowSpec, options: ValidationOptions = {}): V
 
   return {
     syntaxOk: issues.every((i) => i.severity !== "error"),
+    errors: issues.filter((i) => i.severity === "error"),
     lintIssues: issues.filter((i) => i.severity === "warn"),
     round,
   };

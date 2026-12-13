@@ -87,6 +87,8 @@ agent diagram generate --from ./req.md --no-render    # 只出 .mmd
 
 产物：`./out/<title>.mmd`，可选 `<title>.svg`。
 
+生成期间终端会显示心跳（已用时、已接收的思考字符数）；连接空闲超过 30 秒会自动断开并给出错误码 `E_IDLE_TIMEOUT`。若模型返回的不是流程图（例如输入其实是一句问答），命令会以 `E_EMPTY_RESULT` 失败并提示换一种描述，而不是输出一张空图。
+
 ## 粘贴与复制
 
 输入侧全部走标准流，不依赖终端专有协议：

@@ -98,6 +98,9 @@ export interface ValidationIssue {
 
 export interface ValidationReport {
   syntaxOk: boolean;
+  /** Structural problems that block output. */
+  errors: ValidationIssue[];
+  /** Style problems that trigger a bounded repair attempt. */
   lintIssues: ValidationIssue[];
   /** Which generate→validate→repair round produced this report, 1-based. */
   round: number;

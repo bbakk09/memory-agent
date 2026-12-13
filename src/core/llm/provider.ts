@@ -28,6 +28,12 @@ export interface ChatResult {
 export interface CompleteOptions {
   /** Called with each incremental delta when the provider can stream. */
   onDelta?: (delta: string) => void;
+  /**
+   * Called as tokens arrive, including reasoning tokens that never become part
+   * of the answer. The CLI uses this to show that the model is alive rather
+   * than leaving the screen frozen for a minute.
+   */
+  onProgress?: (info: { reasoningChars: number; contentChars: number }) => void;
 }
 
 export interface ModelProvider {

@@ -73,6 +73,7 @@ export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEv
     yield {
       type: "validation",
       syntaxOk: report.syntaxOk,
+      errors: report.errors,
       lintIssues: report.lintIssues,
       round: 1,
     };

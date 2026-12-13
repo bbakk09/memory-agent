@@ -65,3 +65,30 @@ test("a lint with repair budget left is reported as willRepair=true", async () =
   assert.ok(first !== undefined);
   assert.equal(first.willRepair, true);
 });
+
+test("an empty diagram is an error, not a successful result", async () => {
+  const empty: FlowSpec = { version: 1, kind: "flowchart", title: "空", nodes: [], edges: [] };
+  const events: AgentEvent[] = [];
+  for await (const event of generateDiagram({
+    requirements: "你是什么模型",
+    provider: new MockProvider({ scripted: [empty] }),
+    router,
+    meter: new CostMeter({ source: "mock" }),
+    sessionId: "s_test",
+    maxRounds: 1,
+  })) {
+    events.push(event);
+  }
+
+  const error = events.find(
+    (event): event is Extract<AgentEvent, { type: "error" }> => event.type === "error",
+  );
+  assert.ok(error !== undefined, "expected an error event");
+  assert.equal(error.code, "E_EMPTY_RESULT");
+  assert.match(error.message, /不是流程图需求/);
+  assert.equal(
+    events.some((event) => event.type === "final"),
+    false,
+    "an empty diagram must not be reported as a finished result",
+  );
+});

@@ -42,6 +42,7 @@ export class CliRenderer {
   private streaming = false;
   private chunkHeaderPrinted = false;
   private queryHeaderPrinted = false;
+  private progressVisible = false;
   private readonly startTime = Date.now();
 
   constructor(out: NodeJS.WriteStream = process.stdout, options: RendererOptions = {}) {
@@ -50,6 +51,10 @@ export class CliRenderer {
   }
 
   private endStream(): void {
+    if (this.progressVisible) {
+      this.out.write("\n");
+      this.progressVisible = false;
+    }
     if (this.streaming) {
       this.out.write("\n");
       this.streaming = false;
@@ -104,6 +109,10 @@ export class CliRenderer {
         return;
       }
       case "generate-chunk": {
+        if (this.progressVisible) {
+          this.out.write("\n");
+          this.progressVisible = false;
+        }
         if (!this.chunkHeaderPrinted) {
           this.step("生成 FlowSpec...");
           this.chunkHeaderPrinted = true;
@@ -120,7 +129,19 @@ export class CliRenderer {
         this.step(`IR 就绪：${spec.nodes.length} 节点 / ${spec.edges.length} 边`);
         return;
       }
+      case "progress": {
+        // Heartbeat: the model may think for a minute without emitting any
+        // visible answer, and a frozen screen reads as a crash.
+        if (this.out.isTTY !== true) return;
+        const parts = [`${(event.elapsedMs / 1000).toFixed(1)}s`];
+        if (event.reasoningChars > 0) parts.push(`思考 ${event.reasoningChars} 字`);
+        if (event.contentChars > 0) parts.push(`输出 ${event.contentChars} 字`);
+        this.out.write(`\r${chalk.dim(`  … 等待模型 ${parts.join(" · ")}`)}\u001b[K`);
+        this.progressVisible = true;
+        return;
+      }
       case "validation": {
+        this.chunkHeaderPrinted = false;
         const lint =
           event.lintIssues.length === 0
             ? chalk.green("lint ✓")
@@ -129,6 +150,9 @@ export class CliRenderer {
               : chalk.yellow(`lint: ${event.lintIssues.length} 个问题 → 修复`);
         const syntax = event.syntaxOk ? chalk.green("语法 ✓") : chalk.red("语法 ✗");
         this.step(`验证... 第 ${event.round} 轮: ${syntax} | ${lint}`);
+        for (const issue of event.errors.slice(0, 4)) {
+          this.line(`    ${chalk.red("✖")} ${issue.code}: ${issue.message}`);
+        }
         for (const issue of event.lintIssues.slice(0, 4)) {
           this.line(`    ${chalk.yellow("!")} ${issue.code}: ${issue.message}`);
         }
