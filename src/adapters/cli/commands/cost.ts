@@ -104,7 +104,7 @@ async function runReport(options: {
   }
 
   if (sessions.length === 0) {
-    process.stdout.write(chalk.dim("还没有可统计的会话。先跑一次 agent diagram generate。\n"));
+    process.stdout.write(chalk.dim("还没有可统计的会话。先跑一次 causol diagram generate。\n"));
     return 0;
   }
 

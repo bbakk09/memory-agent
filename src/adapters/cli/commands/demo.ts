@@ -117,7 +117,7 @@ async function runDemo(keep: boolean): Promise<number> {
   process.env["AGENT_DATA_DIR"] = tempRoot;
 
   process.stdout.write(
-    `${chalk.bgCyan(chalk.black(" agent demo "))} 离线演示：智慧记忆 / 成本路由 / 幻觉门控\n`,
+    `${chalk.bgCyan(chalk.black(" causol demo "))} 离线演示：智慧记忆 / 成本路由 / 幻觉门控\n`,
   );
   process.stdout.write(chalk.dim("数据写在临时目录，不污染你自己的记忆库。\n\n"));
 

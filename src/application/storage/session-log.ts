@@ -2,9 +2,9 @@
  * Session logs: one JSONL file per run, containing the exact event stream.
  *
  * Two reasons this exists:
- *  1. `agent replay` can re-render a real session with zero tokens — the demo
+ *  1. `causol replay` can re-render a real session with zero tokens — the demo
  *     backup for when the network or the API key misbehaves on stage.
- *  2. `agent cost report` and the eval harness read these files instead of
+ *  2. `causol cost report` and the eval harness read these files instead of
  *     re-deriving numbers from console output.
  */
 import { appendFile, mkdir, readFile } from "node:fs/promises";

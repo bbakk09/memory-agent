@@ -82,7 +82,7 @@ async function runReport(options: { session?: string; json?: boolean }): Promise
   }
 
   if (rows.length === 0) {
-    process.stdout.write(chalk.dim("还没有接地记录。先跑一次 agent diagram generate。\n"));
+    process.stdout.write(chalk.dim("还没有接地记录。先跑一次 causol diagram generate。\n"));
     return 0;
   }
 

@@ -1,8 +1,8 @@
 /**
  * BYOK: key resolution order, verification, and storage.
  *
- * Resolution order is fixed and visible in `agent auth list`:
- *   1. encrypted vault (what `agent auth add` writes)
+ * Resolution order is fixed and visible in `causol auth list`:
+ *   1. encrypted vault (what `causol auth add` writes)
  *   2. environment variable (developer / CI shortcut)
  * Nothing else is consulted — no config file, no CLI flag — so "where did this
  * key come from?" always has exactly one answer.
@@ -27,7 +27,7 @@ export class MissingKeyError extends Error {
   constructor(provider: ProviderId) {
     super(
       `没有找到 ${provider} 的 API Key。\n` +
-        `  agent auth add --provider ${provider}\n` +
+        `  causol auth add --provider ${provider}\n` +
         `或临时设置环境变量 ${ENV_KEY_NAMES[provider]}`,
     );
     this.name = "MissingKeyError";

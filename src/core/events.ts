@@ -58,7 +58,7 @@ export type AgentEvent =
 
 /**
  * Events are wrapped with a monotonic sequence and timestamp so a session can be
- * recorded to JSONL and replayed byte-identically (that is what `agent replay`
+ * recorded to JSONL and replayed byte-identically (that is what `causol replay`
  * does, and it is how the demo runs without spending tokens).
  */
 export interface EventEnvelope {

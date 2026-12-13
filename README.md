@@ -1,9 +1,9 @@
-# agent-cli
+# causol
 
 把一份需求文档转换成**经过校验的 Mermaid 流程图**，并在终端里输出这次生成的记忆命中、路由理由、接地结果和成本。
 
 ```
-agent diagram generate --from ./requirements.md --budget 0.05
+causol diagram generate --from ./requirements.md --budget 0.05
 ```
 
 ## 功能
@@ -17,9 +17,9 @@ agent diagram generate --from ./requirements.md --budget 0.05
 | 成本路由 | 依据记忆命中数、条件分支数、文本长度选择模型档位，并给出人类可读的理由与预估 |
 | 成本计量 | 每次模型调用都过计量器，按 token 计费；`--budget` 超限中止 |
 | 幻觉门控 | 把每个节点标签当作声明，与原文做字符/二元组比对，输出接地率与未支持清单（确定性启发式，非模型自评） |
-| BYOK | 密钥 AES-256-GCM 加密落盘，`agent auth add` 先做远端校验再保存；环境变量仅作回退 |
+| BYOK | 密钥 AES-256-GCM 加密落盘，`causol auth add` 先做远端校验再保存；环境变量仅作回退 |
 | 审计与重放 | `cost report` / `grounding report` 读会话 JSONL；`replay` 可零 token 重放一次真实会话 |
-| 离线模式 | `--provider mock` 与 `agent demo` 不需要任何密钥、不产生费用 |
+| 离线模式 | `--provider mock` 与 `causol demo` 不需要任何密钥、不产生费用 |
 
 ## 环境要求
 
@@ -36,22 +36,24 @@ pnpm add -D @mermaid-js/mermaid-cli
 ```bash
 # 1. 仓库内开发：直接跑 TypeScript，无需构建
 pnpm install
+pnpm dev                 # 进入交互会话（显示名称横幅）
 pnpm dev -- --version
 
 # 2. 装成本机命令
 pnpm build
-npm link
+npm link                 # 之后直接用 causol
 
 # 3. 打包分发
-pnpm pack                       # 生成 agent-cli-<version>.tgz
-npm i -g ./agent-cli-0.3.0.tgz
+pnpm pack                       # 生成 causol-<version>.tgz
+npm i -g ./causol-0.5.0.tgz
 ```
 
 首次使用建议先跑自检：
 
 ```bash
-agent doctor          # Node / 密钥 / 记忆库 / 渲染器 / 目录权限
-agent doctor --probe  # 额外做一次免费的远端密钥校验
+causol                 # 交互会话：显示横幅，直接输入需求
+causol doctor          # Node / 密钥 / 记忆库 / 渲染器 / 目录权限
+causol doctor --probe  # 额外做一次免费的远端密钥校验
 ```
 
 ## 命令
@@ -59,13 +61,13 @@ agent doctor --probe  # 额外做一次免费的远端密钥校验
 ### 环境与密钥
 
 ```bash
-agent doctor [--json] [--probe]
-agent auth add --provider deepseek          # 交互式，Ctrl+V 可粘贴，输入不回显
-agent auth add --from-clipboard             # 直接从系统剪贴板读取
-agent auth add --key-stdin < key.txt        # 从 stdin 读，供脚本/CI
-agent auth add --key sk-...                 # 直接给出（会留在 shell 历史里）
-agent auth list
-agent auth remove --provider deepseek
+causol doctor [--json] [--probe]
+causol auth add --provider deepseek          # 交互式，Ctrl+V 可粘贴，输入不回显
+causol auth add --from-clipboard             # 直接从系统剪贴板读取
+causol auth add --key-stdin < key.txt        # 从 stdin 读，供脚本/CI
+causol auth add --key sk-...                 # 直接给出（会留在 shell 历史里）
+causol auth list
+causol auth remove --provider deepseek
 ```
 
 密钥在写入前统一清洗：去掉终端"括号粘贴"转义符、`Bearer ` 前缀、引号与换行，再校验格式。
@@ -73,16 +75,16 @@ agent auth remove --provider deepseek
 ### 生成
 
 ```bash
-agent diagram generate --from ./req.md               # 文件
-agent diagram generate --from "描述支付失败重试流程"   # 内联文本
-agent diagram generate --from -                      # 从 stdin 读（可接剪贴板/管道）
-agent diagram generate --from ./req.md --type flowchart
-agent diagram generate --from ./req.md --provider deepseek|mock
-agent diagram generate --from ./req.md --budget 0.05
-agent diagram generate --from ./req.md --no-memory    # 跳过记忆
-agent diagram generate --from ./req.md --json         # stdout 只含 JSON
-agent diagram generate --from ./req.md --out ./out    # 产物目录
-agent diagram generate --from ./req.md --no-render    # 只出 .mmd
+causol diagram generate --from ./req.md               # 文件
+causol diagram generate --from "描述支付失败重试流程"   # 内联文本
+causol diagram generate --from -                      # 从 stdin 读（可接剪贴板/管道）
+causol diagram generate --from ./req.md --type flowchart
+causol diagram generate --from ./req.md --provider deepseek|mock
+causol diagram generate --from ./req.md --budget 0.05
+causol diagram generate --from ./req.md --no-memory    # 跳过记忆
+causol diagram generate --from ./req.md --json         # stdout 只含 JSON
+causol diagram generate --from ./req.md --out ./out    # 产物目录
+causol diagram generate --from ./req.md --no-render    # 只出 .mmd
 ```
 
 产物：`./out/<title>.mmd`，可选 `<title>.svg`。
@@ -94,17 +96,17 @@ agent diagram generate --from ./req.md --no-render    # 只出 .mmd
 输入侧全部走标准流，不依赖终端专有协议：
 
 ```bash
-agent auth add --from-clipboard                     # 密钥粘贴
-Get-Clipboard | agent diagram generate --from -     # 需求文档粘贴（PowerShell）
-pbpaste | agent diagram generate --from -           # macOS
+causol auth add --from-clipboard                     # 密钥粘贴
+Get-Clipboard | causol diagram generate --from -     # 需求文档粘贴（PowerShell）
+pbpaste | causol diagram generate --from -           # macOS
 ```
 
 输出侧：
 
 ```bash
-agent diagram generate --from ./req.md --json       # 机器可读，便于复制/入库
-agent cost report --json
-agent --no-color diagram generate --from ./req.md   # 关闭颜色（等价 NO_COLOR=1）
+causol diagram generate --from ./req.md --json       # 机器可读，便于复制/入库
+causol cost report --json
+causol --no-color diagram generate --from ./req.md   # 关闭颜色（等价 NO_COLOR=1）
 ```
 
 管道/重定向时颜色本就自动关闭。Windows PowerShell 5.1 的 `>` 会写成 UTF-16LE，要让文件可被 `JSON.parse` 读取，请用 `| Out-File -Encoding utf8`。
@@ -114,18 +116,18 @@ agent --no-color diagram generate --from ./req.md   # 关闭颜色（等价 NO_C
 ### 记忆
 
 ```bash
-agent memory stats
-agent memory list --tier working|semantic|episodic|procedural [--limit 20] [--json]
-agent memory query "支付超时阈值"
-agent memory forget --tier working
-agent memory export [--out memory.json]
+causol memory stats
+causol memory list --tier working|semantic|episodic|procedural [--limit 20] [--json]
+causol memory query "支付超时阈值"
+causol memory forget --tier working
+causol memory export [--out memory.json]
 ```
 
 ### 会话
 
 ```bash
-agent chat                                   # 交互式，会话级记忆
-agent chat --script ./script.txt             # 按行回放；- 表示读 stdin
+causol chat                                   # 交互式，会话级记忆
+causol chat --script ./script.txt             # 按行回放；- 表示读 stdin
 ```
 
 会话内命令：`/show`、`/rename <id> <label>`、`/shape <id> <shape>`、`/connect <from> <to> [label]`、`/remove <id>`、`/resume <diagramId>`、`/save [path]`、`/memory`、`/help`、`/quit`。
@@ -135,15 +137,15 @@ agent chat --script ./script.txt             # 按行回放；- 表示读 stdin
 ### 审计
 
 ```bash
-agent cost report [--session <id>] [--since 7d] [--json]
-agent grounding report [--session <id>] [--json]
-agent replay --session <id> [--json] [--fast]
+causol cost report [--session <id>] [--since 7d] [--json]
+causol grounding report [--session <id>] [--json]
+causol replay --session <id> [--json] [--fast]
 ```
 
 ### 离线演示与评测
 
 ```bash
-agent demo                                   # 两幕离线演示：校验修复、接地拦截、记忆降档
+causol demo                                   # 两幕离线演示：校验修复、接地拦截、记忆降档
 pnpm eval:diagram -- --provider mock         # 确定性基线
 pnpm eval:diagram -- --provider deepseek     # 真实调用，需密钥
 ```

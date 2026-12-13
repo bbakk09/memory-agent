@@ -93,7 +93,7 @@ async function runAdd(providerArg: string | undefined, input: KeyInput): Promise
     ? { info: log.info, warn: log.warn, success: log.success, error: log.error }
     : plainLog;
 
-  if (interactive) intro(chalk.bgCyan(chalk.black(" agent auth add ")));
+  if (interactive) intro(chalk.bgCyan(chalk.black(" causol auth add ")));
 
   let provider: ProviderId;
   try {
@@ -197,7 +197,7 @@ async function runList(): Promise<number> {
 
   process.stdout.write(`${table.toString()}\n`);
   if (rows.every((row) => row.source === null)) {
-    process.stdout.write(chalk.dim(`提示: 运行 agent auth add --provider ${PROVIDERS[0]} 添加密钥\n`));
+    process.stdout.write(chalk.dim(`提示: 运行 causol auth add --provider ${PROVIDERS[0]} 添加密钥\n`));
   }
   return 0;
 }

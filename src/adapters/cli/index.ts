@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 
 import { Command } from "commander";
 
+import { APP_NAME, renderBanner } from "./brand.ts";
 import { registerAuthCommand } from "./commands/auth.ts";
-import { registerChatCommand } from "./commands/chat.ts";
+import { registerChatCommand, startChat } from "./commands/chat.ts";
 import { registerCostCommand } from "./commands/cost.ts";
 import { registerDemoCommand } from "./commands/demo.ts";
 import { registerDiagramCommand } from "./commands/diagram.ts";
@@ -34,14 +35,11 @@ function packageVersion(): string {
 }
 
 export async function runCli(argv: string[]): Promise<void> {
-  const program = new Command("agent");
+  const program = new Command(APP_NAME);
 
   program
-    .name("agent")
-    .description(
-      "CLI-first BYOK agent: turns a requirements document into a validated Mermaid\n" +
-        "flowchart, with smart memory, cost routing and grounding checks.",
-    )
+    .name(APP_NAME)
+    .description("把需求文档转换成经过校验的 Mermaid 流程图")
     .version(packageVersion(), "-v, --version", "print the version and exit")
     .option("--no-color", "关闭颜色输出（等价于设置 NO_COLOR=1）");
 
@@ -55,9 +53,15 @@ export async function runCli(argv: string[]): Promise<void> {
   registerChatCommand(program);
   registerDoctorCommand(program);
 
-  // No subcommand: show help rather than exiting silently — that is what a
-  // first-time user (or a grader) types first.
-  program.action(() => {
+  // Bare invocation behaves like `claude` / `codex` / `mimo`: show the name and
+  // drop into the interactive session. Piped input gets help instead of a REPL
+  // that would silently wait for a terminal that is not there.
+  program.action(async () => {
+    process.stdout.write(renderBanner(packageVersion()));
+    if (process.stdout.isTTY === true) {
+      process.exitCode = await startChat({ header: false });
+      return;
+    }
     program.outputHelp();
   });
 

@@ -66,7 +66,7 @@ async function checkKeys(probe: boolean): Promise<Check[]> {
       checks.push({
         name: `密钥 ${row.provider}`,
         status: "warn",
-        detail: `未配置（agent auth add --provider ${row.provider}）`,
+        detail: `未配置（causol auth add --provider ${row.provider}）`,
       });
       continue;
     }
@@ -234,7 +234,7 @@ async function runDoctor(probe: boolean, json: boolean): Promise<number> {
     return failures === 0 ? 0 : 1;
   }
 
-  process.stdout.write(`${chalk.bgCyan(chalk.black(" agent doctor "))}\n\n`);
+  process.stdout.write(`${chalk.bgCyan(chalk.black(" causol doctor "))}\n\n`);
   const width = Math.max(...checks.map((check) => displayWidth(check.name))) + 2;
   for (const check of checks) {
     process.stdout.write(`  ${MARK[check.status]} ${padTo(check.name, width)}${chalk.dim(check.detail)}\n`);

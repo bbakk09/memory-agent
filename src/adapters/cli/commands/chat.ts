@@ -242,18 +242,28 @@ export function registerChatCommand(program: Command): void {
     .option("--provider <name>", "mock | deepseek（脚本模式默认 mock，交互模式默认 deepseek）")
     .option("--script <file>", "按行执行脚本后退出（演示/测试用）")
     .action(async (options: { provider?: string; script?: string }) => {
-      process.exitCode = await runChat(options);
+      process.exitCode = await startChat(options);
     });
 }
 
-async function runChat(options: { provider?: string; script?: string }): Promise<number> {
+export interface StartChatOptions {
+  provider?: string;
+  script?: string;
+  /** Print the session header. Bare `causol` already printed a banner. */
+  header?: boolean;
+}
+
+export async function startChat(options: StartChatOptions): Promise<number> {
   const provider: ProviderChoice =
-    (options.provider as ProviderChoice | undefined) ?? (options.script === undefined ? "deepseek" : "mock");
+    (options.provider as ProviderChoice | undefined) ??
+    (options.script === undefined ? "deepseek" : "mock");
   const session = createChatSession();
 
-  process.stdout.write(
-    `${chalk.bgCyan(chalk.black(" agent chat "))} 会话 ${chalk.dim(session.sessionId)}  ·  /help 查看命令  ·  /quit 退出\n`,
-  );
+  if (options.header !== false) {
+    process.stdout.write(
+      `${chalk.bgCyan(chalk.black(" causol chat "))} 会话 ${chalk.dim(session.sessionId)}  ·  /help 查看命令  ·  /quit 退出\n`,
+    );
+  }
 
   if (options.script !== undefined) {
     let script: string;

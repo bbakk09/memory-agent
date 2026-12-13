@@ -13,8 +13,8 @@
 
 - `MockProvider`（规则）：把需求文本切成子句铺成流程图，覆盖任意输入。
 - `MockProvider({ scripted })`：按调用次序回放预置 FlowSpec，用于演示"校验修复"与"接地拦截"。
-- `agent demo`：两幕脚本化演示，写入临时数据目录，不污染用户记忆库。
-- `agent replay --session <id>`：重放真实会话的 JSONL 事件流，零 token、真数据。
+- `causol demo`：两幕脚本化演示，写入临时数据目录，不污染用户记忆库。
+- `causol replay --session <id>`：重放真实会话的 JSONL 事件流，零 token、真数据。
 
 ## 理由
 

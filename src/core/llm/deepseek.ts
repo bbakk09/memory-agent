@@ -61,7 +61,7 @@ export class DeepSeekProvider implements ModelProvider {
     this.maxRetries = options.maxRetries ?? 1;
   }
 
-  /** Cheap auth probe used by `agent auth add` before storing a key. */
+  /** Cheap auth probe used by `causol auth add` before storing a key. */
   async verify(): Promise<string[]> {
     const response = await fetch(`${this.baseUrl}/models`, {
       headers: { Authorization: `Bearer ${this.apiKey}` },

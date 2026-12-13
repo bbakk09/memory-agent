@@ -6,7 +6,7 @@
  *    Good enough to exercise every downstream stage without a key.
  *  - `scripted`: replays a fixed list of FlowSpecs, one per call. That is what
  *    makes the repair loop demonstrable (first response has a lint, the repair
- *    response fixes it) and what `agent demo` uses.
+ *    response fixes it) and what `causol demo` uses.
  */
 import type { FlowNode, FlowSpec } from "../types.ts";
 import {

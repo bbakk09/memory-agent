@@ -13,7 +13,7 @@ episodic 层在 `memory stats` 里恒为 0，等于文档里五层模型只兑�
 ## 决策
 
 1. **新增 `diagrams` 表**（记忆库 schema → v2），保存 `spec`、`mermaid`、原始需求文本、revision。episodic 行只存"发生过什么"，指向 diagram id；产物本体不塞进记忆行。
-2. **`agent chat` 做成 REPL**：一个进程、一个 sessionId，多轮共享 working memory 与"当前图"。
+2. **`causol chat` 做成 REPL**：一个进程、一个 sessionId，多轮共享 working memory 与"当前图"。
 3. **编辑走 IR，不走模型**：`/rename`、`/shape`、`/connect`、`/remove` 直接改 FlowSpec，重新发射 Mermaid、重新校验、重新接地，然后 `revision + 1`。成本汇总标记为 `source: "local"`，CLI 会明说"未调用模型"。
 4. **不假装自然语言改图是免费的**：目前只有确定性命令；把「把邮箱验证改成短信验证」解析成 op 仍需一次模型调用（输入只有 spec + 一句话，比整篇重生成便宜一个数量级）。这条写进 README 的已知限制。
 
