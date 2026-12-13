@@ -60,17 +60,22 @@ agent doctor --probe  # 额外做一次免费的远端密钥校验
 
 ```bash
 agent doctor [--json] [--probe]
-agent auth add --provider deepseek          # 交互式，输入不回显
+agent auth add --provider deepseek          # 交互式，Ctrl+V 可粘贴，输入不回显
+agent auth add --from-clipboard             # 直接从系统剪贴板读取
 agent auth add --key-stdin < key.txt        # 从 stdin 读，供脚本/CI
+agent auth add --key sk-...                 # 直接给出（会留在 shell 历史里）
 agent auth list
 agent auth remove --provider deepseek
 ```
+
+密钥在写入前统一清洗：去掉终端"括号粘贴"转义符、`Bearer ` 前缀、引号与换行，再校验格式。
 
 ### 生成
 
 ```bash
 agent diagram generate --from ./req.md               # 文件
 agent diagram generate --from "描述支付失败重试流程"   # 内联文本
+agent diagram generate --from -                      # 从 stdin 读（可接剪贴板/管道）
 agent diagram generate --from ./req.md --type flowchart
 agent diagram generate --from ./req.md --provider deepseek|mock
 agent diagram generate --from ./req.md --budget 0.05
@@ -81,6 +86,28 @@ agent diagram generate --from ./req.md --no-render    # 只出 .mmd
 ```
 
 产物：`./out/<title>.mmd`，可选 `<title>.svg`。
+
+## 粘贴与复制
+
+输入侧全部走标准流，不依赖终端专有协议：
+
+```bash
+agent auth add --from-clipboard                     # 密钥粘贴
+Get-Clipboard | agent diagram generate --from -     # 需求文档粘贴（PowerShell）
+pbpaste | agent diagram generate --from -           # macOS
+```
+
+输出侧：
+
+```bash
+agent diagram generate --from ./req.md --json       # 机器可读，便于复制/入库
+agent cost report --json
+agent --no-color diagram generate --from ./req.md   # 关闭颜色（等价 NO_COLOR=1）
+```
+
+管道/重定向时颜色本就自动关闭。Windows PowerShell 5.1 的 `>` 会写成 UTF-16LE，要让文件可被 `JSON.parse` 读取，请用 `| Out-File -Encoding utf8`。
+
+整段多行内容（需求文档、一整段会话脚本）请走 `--from -` 或 `--script -`，不要贴进交互提示——readline 会按行拆分，那是终端的行缓冲行为，不是本工具能改的。
 
 ### 记忆
 

@@ -35,6 +35,31 @@ export class MissingKeyError extends Error {
   }
 }
 
+/**
+ * Cleans a key that came from a human: clipboard, terminal paste, env file or
+ * shell history all add noise. Terminal "bracketed paste" wraps content in
+ * ESC[200~ ... ESC[201~, copy buttons add quotes, and heredocs add newlines —
+ * none of that belongs in the stored secret.
+ */
+export function sanitizeKey(raw: string): string {
+  return (
+    raw
+      // bracketed paste markers and any other ANSI escape sequence
+      .replace(/\u001b\[[0-9;]*[A-Za-z~]/g, "")
+      // a pasted "Bearer sk-..." header is a common copy-paste artefact
+      .replace(/^\s*bearer\s+/i, "")
+      // surrounding quotes from "copy" buttons
+      .replace(/^["'`\s]+|["'`\s]+$/g, "")
+      // any inner whitespace/newlines (line-wrapped keys)
+      .replace(/\s+/g, "")
+  );
+}
+
+/** True when the string looks like a provider API key after sanitisation. */
+export function looksLikeKey(candidate: string): boolean {
+  return /^sk-[A-Za-z0-9_-]{16,}$/.test(candidate);
+}
+
 async function openVault(): Promise<KeyVault> {
   const paths = resolvePaths();
   const masterKey = await loadOrCreateMasterKey(paths.masterKeyFile);
@@ -65,10 +90,14 @@ export interface AddKeyResult {
 
 /** Verifies the key against the provider *before* storing it. */
 export async function addKey(provider: ProviderId, apiKey: string): Promise<AddKeyResult> {
-  const probe = new DeepSeekProvider({ apiKey });
+  const cleaned = sanitizeKey(apiKey);
+  if (!looksLikeKey(cleaned)) {
+    throw new Error("这不像一个 API Key（应形如 sk-...，长度 20 以上）");
+  }
+  const probe = new DeepSeekProvider({ apiKey: cleaned });
   const models = await probe.verify();
   const vault = await openVault();
-  await vault.set(provider, apiKey);
+  await vault.set(provider, cleaned);
   return { models };
 }
 

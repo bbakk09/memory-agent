@@ -41,6 +41,10 @@ interface Input {
 }
 
 function readInput(from: string): Input {
+  // `-` means stdin: paste a whole document or pipe the clipboard in.
+  if (from === "-") {
+    return { text: readFileSync(0, "utf8"), source: "stdin" };
+  }
   const candidate = resolve(from);
   const looksLikePath = /[\\/]/.test(from) || extname(from).length > 0;
   if (looksLikePath && existsSync(candidate)) {

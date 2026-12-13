@@ -1,6 +1,6 @@
 {
   "name": "agent-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "CLI-first BYOK agent: smart memory, cost routing and grounding checks for Mermaid flowcharts",
   "type": "module",
   "bin": {

@@ -8,9 +8,12 @@ import {
   PROVIDERS,
   addKey,
   listKeys,
+  looksLikeKey,
   removeKey,
+  sanitizeKey,
   type ProviderId,
 } from "../../../application/byok.ts";
+import { readClipboard } from "../clipboard.ts";
 
 function resolveProvider(value: string | undefined): ProviderId {
   const provider = (value ?? "deepseek").trim();
@@ -33,12 +36,25 @@ export function registerAuthCommand(program: Command): void {
 
   auth
     .command("add")
-    .description("添加并校验 API Key（输入不回显，加密落盘）")
+    .description("添加并校验 API Key（三种粘贴方式：交互、剪贴板、stdin）")
     .option("--provider <name>", "provider 名称", "deepseek")
-    .option("--key-stdin", "从标准输入读取 key（CI/脚本用，避免交互提示）")
-    .action(async (options: { provider?: string; keyStdin?: boolean }) => {
-      process.exitCode = await runAdd(options.provider, options.keyStdin === true);
-    });
+    .option("--key <value>", "直接给出 key（会留在 shell 历史里，优先用 --from-clipboard）")
+    .option("--from-clipboard", "从系统剪贴板读取 key")
+    .option("--key-stdin", "从标准输入读取 key（CI/脚本用）")
+    .action(
+      async (options: {
+        provider?: string;
+        key?: string;
+        fromClipboard?: boolean;
+        keyStdin?: boolean;
+      }) => {
+        process.exitCode = await runAdd(options.provider, {
+          ...(options.key === undefined ? {} : { key: options.key }),
+          fromClipboard: options.fromClipboard === true,
+          keyStdin: options.keyStdin === true,
+        });
+      },
+    );
 
   auth
     .command("list")
@@ -64,8 +80,15 @@ async function readKeyFromStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8").trim();
 }
 
-async function runAdd(providerArg: string | undefined, keyFromStdin = false): Promise<number> {
-  const interactive = !keyFromStdin && process.stdout.isTTY === true;
+interface KeyInput {
+  key?: string;
+  fromClipboard: boolean;
+  keyStdin: boolean;
+}
+
+async function runAdd(providerArg: string | undefined, input: KeyInput): Promise<number> {
+  const interactive =
+    input.key === undefined && !input.keyStdin && !input.fromClipboard && process.stdout.isTTY === true;
   const say = interactive
     ? { info: log.info, warn: log.warn, success: log.success, error: log.error }
     : plainLog;
@@ -88,24 +111,43 @@ async function runAdd(providerArg: string | undefined, keyFromStdin = false): Pr
     say.warn(`检测到环境变量 ${ENV_KEY_NAMES[provider]}，它会被 vault 里的密钥覆盖（vault 优先）。`);
   }
 
-  const value = keyFromStdin
-    ? await readKeyFromStdin()
-    : await password({
-        message: `粘贴 ${provider} API Key（输入不回显）:`,
-        validate: (input) => {
-          const trimmed = input?.trim() ?? "";
-          if (trimmed.length < 20) return "这个长度不像一个 API Key";
-          if (!trimmed.startsWith("sk-")) return "DeepSeek 的 key 以 sk- 开头";
-          return undefined;
-        },
-      });
+  let raw: string | symbol | undefined;
+  if (input.key !== undefined) {
+    say.warn("--key 会把密钥写进 shell 历史；更安全的是 --from-clipboard 或交互输入。");
+    raw = input.key;
+  } else if (input.fromClipboard) {
+    const clip = readClipboard();
+    if (clip === undefined) {
+      say.error("读不到剪贴板内容（系统剪贴板为空，或缺少 Get-Clipboard/pbpaste/wl-paste）");
+      return 2;
+    }
+    raw = clip;
+  } else if (input.keyStdin) {
+    raw = await readKeyFromStdin();
+  } else {
+    raw = await password({
+      message: `粘贴 ${provider} API Key（输入不回显，可直接 Ctrl+V）:`,
+      validate: (value) => {
+        const cleaned = sanitizeKey(value ?? "");
+        if (cleaned.length < 20) return "这个长度不像一个 API Key";
+        if (!looksLikeKey(cleaned)) return "DeepSeek 的 key 形如 sk-...（粘贴内容已自动清理引号与换行）";
+        return undefined;
+      },
+    });
+  }
 
-  if (isCancel(value)) {
+  if (isCancel(raw)) {
     cancel("已取消");
     return 1;
   }
-  if (typeof value !== "string" || value.trim().length === 0) {
+  if (typeof raw !== "string") {
     say.error("没有读到 key");
+    return 2;
+  }
+
+  const value = sanitizeKey(raw);
+  if (!looksLikeKey(value)) {
+    say.error("这不像一个 API Key（应形如 sk-...，长度 20 以上）");
     return 2;
   }
 

@@ -11,6 +11,12 @@ if (versionError !== null) {
   process.exit(1);
 }
 
+// Must happen before any renderer module is imported: chalk decides whether the
+// terminal supports colour at import time, and it honours the NO_COLOR standard.
+if (process.argv.includes("--no-color") && process.env["NO_COLOR"] === undefined) {
+  process.env["NO_COLOR"] = "1";
+}
+
 const { runCli } = await import("./adapters/cli/index.ts");
 
 await runCli(process.argv);

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双人口播讲稿 · 4:41 定稿版</title>
+<style>
+:root{
+  --bg:#0E1B2C; --panel:#14263C; --panel2:#0F1E31; --line:#24364D;
+  --text:#E8EDF5; --dim:#8A94A6; --a:#00C2A8; --b:#FF9F45; --warn:#FF5A5A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Segoe UI",system-ui,sans-serif;
+  line-height:1.75; -webkit-font-smoothing:antialiased;
+  padding:0 0 120px;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+header.top{padding:56px 0 28px;border-bottom:1px solid var(--line)}
+.kicker{font-size:12px;letter-spacing:.22em;color:var(--a);text-transform:uppercase}
+h1{font-size:30px;font-weight:700;letter-spacing:-.01em;margin:10px 0 6px}
+.sub{color:var(--dim);font-size:14px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);
+  border-radius:999px;font-size:12.5px;color:var(--dim);background:var(--panel2)}
+.chip b{color:var(--text);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--a)} .dot.b{background:var(--b)}
+
+.tools{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+button{
+  font:inherit;font-size:13px;color:var(--text);background:var(--panel);
+  border:1px solid var(--line);padding:9px 16px;border-radius:8px;cursor:pointer;
+  transition:.18s ease;
+}
+button:hover{border-color:var(--a);color:var(--a)}
+button.primary{background:var(--a);color:#06201C;border-color:var(--a);font-weight:600}
+button.primary:hover{filter:brightness(1.08);color:#06201C}
+
+h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);
+  margin:56px 0 16px;font-weight:600}
+h2::before{content:"";display:inline-block;width:18px;height:1px;background:var(--a);
+  vertical-align:middle;margin-right:10px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:12px;letter-spacing:.08em;
+  padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:none}
+tbody tr:nth-child(odd) td{background:rgba(255,255,255,.016)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;
+  font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+tr.total td{border-bottom:none;color:var(--text);font-weight:600;border-top:1px solid var(--line);background:none}
+.tbl-note{color:var(--dim);font-size:12.5px;margin-top:10px}
+
+.block{display:flex;align-items:center;gap:12px;margin:44px 0 14px;font-size:13px;
+  color:var(--dim);letter-spacing:.06em}
+.block .who{color:#06201C;font-weight:700;font-size:11.5px;padding:2px 9px;border-radius:4px;
+  letter-spacing:.04em}
+.who.a{background:var(--a)} .who.b{background:var(--b)}
+.block .time{margin-left:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+
+.card{
+  position:relative;display:grid;grid-template-columns:76px 1fr;gap:18px;
+  background:linear-gradient(180deg,var(--panel),var(--panel2));
+  border:1px solid var(--line);border-left:3px solid var(--a);
+  border-radius:12px;padding:22px 24px;margin-bottom:14px;
+  transition:.2s ease;
+}
+.card[data-speaker="B"]{border-left-color:var(--b)}
+.card:hover{transform:translateY(-1px);border-color:#2E445F}
+.card .rail{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.pno{font-family:ui-monospace,Consolas,monospace;font-size:20px;font-weight:700;
+  color:var(--dim);letter-spacing:-.02em}
+.tagno{font-size:11px;color:var(--dim);font-family:ui-monospace,Consolas,monospace}
+.meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim);margin-bottom:8px;
+  flex-wrap:wrap}
+.meta .sec{color:var(--text);font-size:12.5px;letter-spacing:.04em}
+.meta .sep{width:3px;height:3px;border-radius:50%;background:var(--line)}
+.speaker-pill{font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;color:#06201C}
+.speaker-pill.a{background:var(--a)} .speaker-pill.b{background:var(--b)}
+.line{font-size:16.5px;line-height:1.95;letter-spacing:.01em}
+.line strong.hook{color:var(--a);font-weight:700}
+.card[data-speaker="B"] .line strong.hook{color:var(--b)}
+.card .tail{margin-top:10px;font-size:11.5px;color:#5C6B80;letter-spacing:.06em}
+
+.handoff{
+  display:flex;align-items:center;gap:10px;margin:6px 0 18px;padding:10px 16px;
+  border:1px dashed var(--line);border-radius:10px;background:rgba(20,38,60,.4);
+  font-size:12.5px;color:var(--dim)
+}
+.handoff .arrow{color:var(--a);font-family:ui-monospace,Consolas,monospace}
+.handoff .who{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:24px;height:20px;padding:0 7px;border-radius:4px;
+  color:#06201C;font-size:11px;font-weight:700;letter-spacing:0;
+}
+.handoff em{color:#B9C6D8;font-style:normal}
+.handoff code{color:var(--text);background:var(--panel);padding:1px 7px;border-radius:4px;
+  font-family:inherit;font-size:12.5px}
+
+.variants{display:grid;gap:12px}
+.variant{border:1px solid var(--line);border-radius:10px;padding:18px 20px;background:var(--panel2)}
+.variant .vhead{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim);margin-bottom:8px}
+.variant .vname{color:var(--text);font-size:13px;font-weight:600}
+.variant p{font-size:14.5px;line-height:1.9}
+.variant strong{color:var(--a)}
+
+footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);
+  color:var(--dim);font-size:12.5px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+
+/* ---------- 提词模式 ---------- */
+body.presenter{overflow:hidden}
+body.presenter .wrap{display:none}
+#stage{display:none}
+body.presenter #stage{
+  display:flex;flex-direction:column;justify-content:center;
+  position:fixed;inset:0;padding:6vh 8vw;z-index:50;background:var(--bg);
+}
+#stage .stage-meta{display:flex;align-items:center;gap:14px;color:var(--dim);font-size:13px;
+  margin-bottom:26px;letter-spacing:.08em}
+#stage .stage-meta .pill{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;height:20px;padding:0 7px;border-radius:4px;
+  background:var(--a);color:#06201C;font-weight:700;font-size:11.5px;letter-spacing:0;
+}
+#stage[data-speaker="B"] .stage-meta .pill{background:var(--b)}
+#stage .stage-line{font-size:clamp(22px,2.6vw,40px);line-height:1.85;max-width:1180px;
+  letter-spacing:.01em;font-weight:400}
+#stage .stage-line strong{color:var(--a);font-weight:700}
+#stage[data-speaker="B"] .stage-line strong{color:var(--b)}
+#stage .stage-foot{margin-top:36px;display:flex;align-items:center;gap:18px;color:var(--dim);
+  font-size:12px;letter-spacing:.08em}
+.bar{height:2px;flex:1;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--a);transition:width .1s linear}
+#stage[data-speaker="B"] .bar i{background:var(--b)}
+.bar.over i{background:var(--warn)}
+#countdown{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:var(--text);
+  min-width:56px;text-align:right}
+#countdown.over{color:var(--warn)}
+.hint{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);color:#4B5A70;
+  font-size:11.5px;letter-spacing:.1em;display:none}
+body.presenter .hint{display:block}
+
+@media (max-width:640px){
+  .card{grid-template-columns:1fr;gap:8px;padding:18px}
+  .rail{flex-direction:row;align-items:center;gap:10px}
+  .pno{font-size:16px}
+  .line{font-size:15.5px}
+  h1{font-size:23px}
+}
+@media print{
+  body{background:#fff;color:#111;padding:0}
+  header.top{border-color:#ddd}
+  .kicker,h2,.sub{color:#555}
+  .chip{background:#f6f6f6;border-color:#ddd;color:#444}
+  .chip b{color:#111}
+  .card{background:#fff;border-color:#ddd;border-left-width:3px}
+  .line{color:#111;font-size:15px}
+  .line strong.hook{color:#000}
+  .meta,.tail,.tbl-note,.handoff,.stage-meta{color:#555}
+  .handoff{background:#fafafa;border-color:#ccc}
+  .variant{background:#fff;border-color:#ddd}
+  th{color:#555} td{color:#222}
+  tbody tr:nth-child(odd) td{background:#fafafa}
+  .tools,.hint,#stage{display:none!important}
+  .card{break-inside:avoid;page-break-inside:avoid}
+}
+
+#elapsed{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--dim);
+  min-width:96px;text-align:right}
+#stage .stage-meta .total{margin-left:auto;font-family:ui-monospace,Consolas,monospace;
+  font-size:12px;color:var(--dim);letter-spacing:.04em}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+<div class="kicker">ROADSHOW SCRIPT · FINAL TIMING</div>
+<h1>路演口播讲稿 · 4:41 定稿版</h1>
+<div class="sub">18 页 ｜ 正文 1,028 字 ｜ 按 220 字/分钟计 4:41 ｜ 6 分钟硬线内，余量 1:19</div>
+<div class="chips">
+<span class="chip"><span class="dot a"></span><b>A · 主讲一</b> 9 页 · 2:29 · 542 字</span>
+<span class="chip"><span class="dot b"></span><b>B · 主讲二</b> 9 页 · 2:12 · 486 字</span>
+<span class="chip">语速 ≥180 字/分钟即不超时</span>
+</div>
+<div class="tools"><button class="primary" onclick="enterPresenter()">▶ 提词模式（← → 翻页）</button>
+<button onclick="window.print()">打印 / 存 PDF</button></div>
+</header>
+<h2>为什么这版不超时</h2>
+<table><thead><tr><th>语速</th><th class='num'>总时长</th><th>是否安全</th></tr></thead><tbody>
+<tr><td>220 字/分钟</td><td class='num'>4:40</td><td>标准，留 1 分以上余量</td></tr>
+<tr><td>200 字/分钟</td><td class='num'>5:08</td><td>偏慢，仍余 40 秒</td></tr>
+<tr><td>180 字/分钟</td><td class='num'>5:43</td><td>很慢，压线通过</td></tr>
+</tbody></table>
+<div class="tbl-note">就算按 180 字/分钟的慢速讲，也在 6 分钟内。现场停顿、翻页、看评委，都在这 1 分钟余量里。</div>
+<h2>双人分工</h2>
+<table><thead><tr><th>讲者</th><th>负责页</th><th class='num'>时长</th><th class='num'>字数</th></tr></thead><tbody>
+<tr><td><span class="speaker-pill a">A</span></td><td>P1–P3 开场与成本 ／ P6–P8 方案 ／ P16–P18 节奏、团队、融资</td><td class="num">2:29</td><td class="num">542</td></tr>
+<tr><td><span class="speaker-pill b">B</span></td><td>P4–P5 门槛与空白 ／ P9–P15 信任、计价、商业</td><td class="num">2:12</td><td class="num">486</td></tr>
+</tbody></table>
+<h2>节奏总表</h2>
+<table><thead><tr><th>页</th><th>板块</th><th>讲者</th><th class='num'>时长</th><th class='num'>字数</th><th class='num'>累计</th></tr></thead><tbody>
+<tr><td class="num">P1</td><td>封面</td><td><span class="speaker-pill a">A</span></td><td class="num">14s</td><td class="num">50</td><td class="num">0:14</td></tr>
+<tr><td class="num">P2</td><td>痛点① 成本结构</td><td><span class="speaker-pill a">A</span></td><td class="num">23s</td><td class="num">83</td><td class="num">0:37</td></tr>
+<tr><td class="num">P3</td><td>痛点② 记错地方</td><td><span class="speaker-pill a">A</span></td><td class="num">16s</td><td class="num">57</td><td class="num">0:53</td></tr>
+<tr><td class="num">P4</td><td>痛点③ 三重门槛</td><td><span class="speaker-pill b">B</span></td><td class="num">17s</td><td class="num">62</td><td class="num">1:10</td></tr>
+<tr><td class="num">P5</td><td>痛点④ 别人没做成</td><td><span class="speaker-pill b">B</span></td><td class="num">14s</td><td class="num">51</td><td class="num">1:24</td></tr>
+<tr><td class="num">P6</td><td>架构总览</td><td><span class="speaker-pill a">A</span></td><td class="num">23s</td><td class="num">83</td><td class="num">1:47</td></tr>
+<tr><td class="num">P7</td><td>四层记忆</td><td><span class="speaker-pill a">A</span></td><td class="num">16s</td><td class="num">59</td><td class="num">2:03</td></tr>
+<tr><td class="num">P8</td><td>记忆折叠</td><td><span class="speaker-pill a">A</span></td><td class="num">16s</td><td class="num">60</td><td class="num">2:19</td></tr>
+<tr><td class="num">P9</td><td>成本路由</td><td><span class="speaker-pill b">B</span></td><td class="num">15s</td><td class="num">56</td><td class="num">2:34</td></tr>
+<tr><td class="num">P10</td><td>接地校验</td><td><span class="speaker-pill b">B</span></td><td class="num">16s</td><td class="num">58</td><td class="num">2:50</td></tr>
+<tr><td class="num">P11</td><td>BYOK 密钥主权</td><td><span class="speaker-pill b">B</span></td><td class="num">14s</td><td class="num">53</td><td class="num">3:04</td></tr>
+<tr><td class="num">P12</td><td>收入原则</td><td><span class="speaker-pill b">B</span></td><td class="num">12s</td><td class="num">45</td><td class="num">3:16</td></tr>
+<tr><td class="num">P13</td><td>收入结构</td><td><span class="speaker-pill b">B</span></td><td class="num">14s</td><td class="num">53</td><td class="num">3:30</td></tr>
+<tr><td class="num">P14</td><td>市场空间</td><td><span class="speaker-pill b">B</span></td><td class="num">17s</td><td class="num">62</td><td class="num">3:47</td></tr>
+<tr><td class="num">P15</td><td>竞争位置</td><td><span class="speaker-pill b">B</span></td><td class="num">13s</td><td class="num">46</td><td class="num">4:00</td></tr>
+<tr><td class="num">P16</td><td>落地节奏</td><td><span class="speaker-pill a">A</span></td><td class="num">12s</td><td class="num">43</td><td class="num">4:12</td></tr>
+<tr><td class="num">P17</td><td>团队</td><td><span class="speaker-pill a">A</span></td><td class="num">9s</td><td class="num">34</td><td class="num">4:21</td></tr>
+<tr><td class="num">P18</td><td>融资 + 结语</td><td><span class="speaker-pill a">A</span></td><td class="num">20s</td><td class="num">73</td><td class="num">4:41</td></tr>
+<tr class="total"><td class="num">—</td><td>合计</td><td>A+B</td><td class="num">281s</td><td class="num">1028</td><td class="num">4:41</td></tr>
+</tbody></table>
+<div class="tbl-note">余量 1:19。四条交接话术若全念，约 +4 秒。</div>
+<h2>逐页讲稿</h2>
+<article class="card" data-speaker="A" data-page="1" data-secs="14">
+<div class="rail"><span class="pno">P1</span><span class="tagno">14s / 50字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">封面</span><span class="sep"></span>
+<span>14 秒</span><span class="sep"></span><span>50 字</span></div>
+<p class="line"><strong class="hook">各位老师好。同一件事，你让 AI 做过第二遍吗？</strong> 如果做过，你大概已经为它付过两次钱。我们想做的，是让第二次几乎不花钱。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="2" data-secs="23">
+<div class="rail"><span class="pno">P2</span><span class="tagno">23s / 83字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">痛点① 成本结构</span><span class="sep"></span>
+<span>23 秒</span><span class="sep"></span><span>83 字</span></div>
+<p class="line"><strong class="hook">先算一笔账。</strong> 同一件事，第一次七十六秒、一分四；第二次三秒四、万分之三。差三十八倍成本、二十二倍耗时。口径是同一业务任务前后对比，单次运行。第二次它把结构取回来了，贵的不是模型，是每次重想一遍。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="3" data-secs="16">
+<div class="rail"><span class="pno">P3</span><span class="tagno">16s / 57字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">痛点② 记错地方</span><span class="sep"></span>
+<span>16 秒</span><span class="sep"></span><span>57 字</span></div>
+<p class="line"><strong class="hook">更贵的是改。</strong> 客户说把邮箱验证换成短信验证，多数人只能整篇重新生成。存文本碎片，改不动；存结构，才能增量改。可存对了，企业还是不敢用。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<div class="handoff"><span class="who a">A</span><span class="arrow">──▶</span><span class="who b">B</span><span>交接（可选，+1 秒）：</span><code>“这条我接。”</code></div>
+<article class="card" data-speaker="B" data-page="4" data-secs="17">
+<div class="rail"><span class="pno">P4</span><span class="tagno">17s / 62字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">痛点③ 三重门槛</span><span class="sep"></span>
+<span>17 秒</span><span class="sep"></span><span>62 字</span></div>
+<p class="line"><strong class="hook">企业不买，不全因为贵。</strong> 是不可信、不可计、不可带。编出需求里没有的步骤，账单说不清钱花在哪，密钥交出去合规一票否决。问题从能不能做，变成敢不敢用。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="5" data-secs="14">
+<div class="rail"><span class="pno">P5</span><span class="tagno">14s / 51字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">痛点④ 别人没做成</span><span class="sep"></span>
+<span>14 秒</span><span class="sep"></span><span>51 字</span></div>
+<p class="line"><strong class="hook">别人不做记忆吗？做。</strong> 但都做成了个性化设置，不是能带走的资产。资产的定义很朴素：能恢复、能审计、能带走。所以我们换一层站。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<div class="handoff"><span class="who b">B</span><span class="arrow">──▶</span><span class="who a">A</span><span>交接（可选，+1 秒）：</span><code>“换哪一层？”</code></div>
+<article class="card" data-speaker="A" data-page="6" data-secs="23">
+<div class="rail"><span class="pno">P6</span><span class="tagno">23s / 83字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">架构总览</span><span class="sep"></span>
+<span>23 秒</span><span class="sep"></span><span>83 字</span></div>
+<p class="line"><strong class="hook">这页是全场地图，请多给我们半分钟。</strong> 从左到右：入口共用一层，换端不改核心；中间五个模块，门控、路由、生成、校验、记账；底下三样资产，记忆库、密钥库、账本；右边模型，密钥客户自带。记忆在前，决定后面花多少钱。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="7" data-secs="16">
+<div class="rail"><span class="pno">P7</span><span class="tagno">16s / 59字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">四层记忆</span><span class="sep"></span>
+<span>16 秒</span><span class="sep"></span><span>59 字</span></div>
+<p class="line"><strong class="hook">记忆最容易犯的错，是做成只进不出的仓库。</strong> 我们第一道工序是拒绝。四层不是四个仓库，是四个价值档位，计划最值钱。判断不调模型，所以零成本。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="8" data-secs="16">
+<div class="rail"><span class="pno">P8</span><span class="tagno">16s / 60字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">记忆折叠</span><span class="sep"></span>
+<span>16 秒</span><span class="sep"></span><span>60 字</span></div>
+<p class="line"><strong class="hook">改一个节点，要不要重画整张图？</strong> 我们说不用。结构存下来、取回来、定位那个节点，只改它。这一步不调模型，成本是零。颗粒度是结构，修改才可能是增量。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<div class="handoff"><span class="who a">A</span><span class="arrow">──▶</span><span class="who b">B</span><span>交接（可选，+1 秒）：</span><code>“改得动，才谈得上省。”</code></div>
+<article class="card" data-speaker="B" data-page="9" data-secs="15">
+<div class="rail"><span class="pno">P9</span><span class="tagno">15s / 56字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">成本路由</span><span class="sep"></span>
+<span>15 秒</span><span class="sep"></span><span>56 字</span></div>
+<p class="line"><strong class="hook">档位不该按习惯选，该按证据选。</strong> 命中三条以上，轻量模型就够；一条没命中，只能上前沿档。十份同类文档，总成本降五成七。预算一到立刻停。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="10" data-secs="16">
+<div class="rail"><span class="pno">P10</span><span class="tagno">16s / 58字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">接地校验</span><span class="sep"></span>
+<span>16 秒</span><span class="sep"></span><span>58 字</span></div>
+<p class="line"><strong class="hook">企业要的不是百分之百正确，是错了能立刻发现。</strong> 每个节点当成一条声明，回原文比三路，低于阈值就拦下。可追溯率九十三点九，放行线八十五。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="11" data-secs="14">
+<div class="rail"><span class="pno">P11</span><span class="tagno">14s / 53字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">BYOK 密钥主权</span><span class="sep"></span>
+<span>14 秒</span><span class="sep"></span><span>53 字</span></div>
+<p class="line"><strong class="hook">为什么敢做 BYOK？</strong> 因为它把利益绑在同一侧：客户省钱，我们才留得住。密钥加密落盘，只在本地解密。防不住什么我们也写清楚。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="12" data-secs="12">
+<div class="rail"><span class="pno">P12</span><span class="tagno">12s / 45字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">收入原则</span><span class="sep"></span>
+<span>12 秒</span><span class="sep"></span><span>45 字</span></div>
+<p class="line"><strong class="hook">最容易被误会的一句：我们不赚 token 差价，这个数字是零。</strong> 钱走客户自己的合同。按席位收，不按调用量收。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="13" data-secs="14">
+<div class="rail"><span class="pno">P13</span><span class="tagno">14s / 53字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">收入结构</span><span class="sep"></span>
+<span>14 秒</span><span class="sep"></span><span>53 字</span></div>
+<p class="line"><strong class="hook">收入是越走越深的台阶。</strong> 开源做入口，订阅按席位，私有化九万八一年，行业包卖沉淀。十二家客户就是八十五万 ARR，毛利八成五。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="14" data-secs="17">
+<div class="rail"><span class="pno">P14</span><span class="tagno">17s / 62字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">市场空间</span><span class="sep"></span>
+<span>17 秒</span><span class="sep"></span><span>62 字</span></div>
+<p class="line"><strong class="hook">这页不证明我们会做，证明这件事该做。</strong> 盘子在从两百一十二亿走向三千三百二十亿，企业投入五年翻十几倍，私有化是主流。缺的不是模型，是记忆底座。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="B" data-page="15" data-secs="13">
+<div class="rail"><span class="pno">P15</span><span class="tagno">13s / 46字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill b">B</span><span class="sec">竞争位置</span><span class="sep"></span>
+<span>13 秒</span><span class="sep"></span><span>46 字</span></div>
+<p class="line"><strong class="hook">我们不在入口竞争。</strong> 助手拼交互、平台拼工作流，这两层都会被平台吃掉。我们站在资产层，客户用得越久，越换不掉。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<div class="handoff"><span class="who b">B</span><span class="arrow">──▶</span><span class="who a">A</span><span>交接（可选，+1 秒）：</span><code>“时间不站在我们这边。”</code></div>
+<article class="card" data-speaker="A" data-page="16" data-secs="12">
+<div class="rail"><span class="pno">P16</span><span class="tagno">12s / 43字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">落地节奏</span><span class="sep"></span>
+<span>12 秒</span><span class="sep"></span><span>43 字</span></div>
+<p class="line"><strong class="hook">先做深一个场景，再做宽一层能力。</strong> 现在闭环跑通，六个月三个试点，靠开源社区、设计伙伴和行业渠道获客。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="17" data-secs="9">
+<div class="rail"><span class="pno">P17</span><span class="tagno">9s / 34字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">团队</span><span class="sep"></span>
+<span>9 秒</span><span class="sep"></span><span>34 字</span></div>
+<p class="line"><strong class="hook">技术不是门槛，交付才是门槛。</strong> 三个人：一个做产品，两个上台。谁讲哪段，写在 PPT 上。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<article class="card" data-speaker="A" data-page="18" data-secs="20">
+<div class="rail"><span class="pno">P18</span><span class="tagno">20s / 73字</span></div>
+<div class="content"><div class="meta">
+<span class="speaker-pill a">A</span><span class="sec">融资 + 结语</span><span class="sep"></span>
+<span>20 秒</span><span class="sep"></span><span>73 字</span></div>
+<p class="line"><strong class="hook">最后说钱。</strong> 天使轮三百万，十八个月十二家付费客户、八十五万 ARR。三件可查的事：客户数、行业包、席位续费。这三项我们愿意被考核。让每家企业，都有一个越用越值钱的 AI 记忆。</p>
+<div class="tail">↳ 末句即过桥，念完就翻</div></div></article>
+<h2>配速检查点</h2>
+<table><thead><tr><th>时间</th><th>应该讲到</th><th>落后了怎么办</th></tr></thead><tbody>
+<tr><td class="num">1:30</td><td>P6 架构图讲完</td><td>P7、P8 各压到 10 秒</td></tr>
+<tr><td class="num">3:00</td><td>P10 接地校验</td><td>P12 只说“零差价”一句，跳过解释</td></tr>
+<tr><td class="num">4:10</td><td>P14 市场空间</td><td>P15 压成一句“我们不在入口竞争”</td></tr>
+<tr><td class="num">4:41</td><td>P18 说完最后一句</td><td>说完就停，不补话</td></tr>
+</tbody></table>
+<h2>现场纪律</h2>
+<div class="tbl-note" style="line-height:2">1. 每页第一句不要想，直接念加粗那句。<br>2. 落后只砍展开，不砍加粗句——加粗句对应评分表 11 项内容。<br>3. 两个人只背 4 句交接词，其余自由发挥。<br>4. 到 5 分钟还没讲到 P16，直接从 P16 讲，跳过 P13–P15。</div>
+<footer><span>BYOK 智慧记忆 Agent · 创业实务路演</span><span>1028 字 · 4:41 · 硬线 6:00</span></footer>
+</div>
+<div id="stage" data-speaker="A">
+<div class="stage-meta"><span class="pill a" id="stage-pill">A</span><span id="stage-who">主讲一</span><span>·</span><span id="stage-sec">封面</span><span>·</span><span id="stage-secs">14 秒</span><span>·</span><span id="stage-idx">1 / 18</span><span class="total" id="stage-total"></span></div>
+<p class="stage-line" id="stage-line"></p>
+<div class="stage-foot"><span class="bar" id="bar"><i id="bar-fill"></i></span><span id="elapsed"></span><span id="countdown">00:14</span></div></div>
+<div class="hint">← → 翻页 ｜ 空格 下一页 ｜ Esc 退出 ｜ R 重置本页计时</div>
+<script>
+const TOTAL = 281;
+const cards = [...document.querySelectorAll('.card[data-secs]')];
+const stage = document.getElementById('stage');
+const stageLine = document.getElementById('stage-line');
+const stageSec = document.getElementById('stage-sec');
+const stageWho = document.getElementById('stage-who');
+const stageSecs = document.getElementById('stage-secs');
+const stageIdx = document.getElementById('stage-idx');
+const stageTotal = document.getElementById('stage-total');
+const bar = document.getElementById('bar');
+const barFill = document.getElementById('bar-fill');
+const cd = document.getElementById('countdown');
+const el = document.getElementById('elapsed');
+let idx = 0, left = 0, total = 0, timer = null, base = 0;
+
+const fmt = s => { s = Math.max(0, s); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(Math.floor(s%60)).padStart(2,'0'); };
+
+function paint(){
+  const c = cards[idx];
+  total = Number(c.dataset.secs); left = total;
+  base = 0;
+  for (let i = 0; i < idx; i++) base += Number(cards[i].dataset.secs);
+  stage.dataset.speaker = c.dataset.speaker;
+  stageLine.innerHTML = c.querySelector('.line').innerHTML;
+  stageSec.textContent = c.querySelector('.sec').textContent;
+  stageWho.textContent = '主讲' + (c.dataset.speaker === 'A' ? '一' : '二');
+  stageSecs.textContent = total + ' 秒';
+  stageIdx.textContent = (idx+1) + ' / ' + cards.length;
+  stageTotal.textContent = '总进度 ' + fmt(base) + ' / ' + fmt(TOTAL);
+  cd.textContent = fmt(left); cd.classList.remove('over');
+  bar.classList.remove('over'); barFill.style.width = '100%';
+  el.textContent = '已用 ' + fmt(base);
+}
+
+function tick(){
+  left -= 0.1;
+  cd.textContent = left >= 0 ? fmt(left) : '超时 ' + fmt(-left);
+  barFill.style.width = (Math.max(0, Math.min(1, left/total)) * 100) + '%';
+  el.textContent = '已用 ' + fmt(base + (total - left));
+  if (left < 0){ cd.classList.add('over'); bar.classList.add('over'); }
+}
+
+function go(n){ idx = (n + cards.length) % cards.length; paint(); }
+
+function enterPresenter(){
+  document.body.classList.add('presenter'); paint();
+  clearInterval(timer); timer = setInterval(tick, 100);
+}
+function exitPresenter(){ document.body.classList.remove('presenter'); clearInterval(timer); timer = null; }
+
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('presenter')){
+    if (e.key === 'p' || e.key === 'P') enterPresenter();
+    return;
+  }
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(idx+1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx-1); }
+  else if (e.key === 'Escape') exitPresenter();
+  else if (e.key === 'r' || e.key === 'R') paint();
+});
+document.addEventListener('click', e => {
+  if (!document.body.classList.contains('presenter')) return;
+  if (e.target.closest('.stage-foot')) return;
+  go(idx+1);
+});
+</script></body></html>

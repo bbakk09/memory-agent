@@ -2,6 +2,19 @@
 
 本项目遵循语义化版本：新增能力升第二位（minor），修复与优化升第三位（patch）。
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- **粘贴密钥的三种原生通道**：`agent auth add --from-clipboard`（调用系统自带 `Get-Clipboard` / `pbpaste` / `wl-paste`，无新依赖）、`--key <value>`、以及原有的 `--key-stdin`；交互式提示也支持直接 Ctrl+V。
+- **密钥清洗**：写入前去掉终端括号粘贴转义符、`Bearer ` 前缀、引号与换行，避免"粘贴进来却校验不过"。
+- **`--from -`**：`agent diagram generate` 可从 stdin 读需求文本，便于 `Get-Clipboard | agent ...` 或管道输入。
+- **`--no-color`**：全局开关，等价于 `NO_COLOR=1`（颜色判定仍走 chalk 的原生能力）。
+
+### Changed
+
+- `addKey` 现在对任何来源的密钥都先清洗再校验，环境变量与 vault 写入路径行为一致。
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

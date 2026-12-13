@@ -42,7 +42,8 @@ export async function runCli(argv: string[]): Promise<void> {
       "CLI-first BYOK agent: turns a requirements document into a validated Mermaid\n" +
         "flowchart, with smart memory, cost routing and grounding checks.",
     )
-    .version(packageVersion(), "-v, --version", "print the version and exit");
+    .version(packageVersion(), "-v, --version", "print the version and exit")
+    .option("--no-color", "关闭颜色输出（等价于设置 NO_COLOR=1）");
 
   registerAuthCommand(program);
   registerDiagramCommand(program);
