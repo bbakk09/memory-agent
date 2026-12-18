@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.8.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-orange)](CHANGELOG.md)
 [![CI](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
@@ -29,6 +29,7 @@ causol diagram generate --from ./requirements.md --budget 0.05
 - 📏 **成本计量** — 每次模型调用都过计量器，按 token 计费；调用前按剩余预算限制 `max_tokens`，预算不足时直接拒绝（`E_BUDGET`）
 - 🔍 **幻觉门控** — 把节点标签当声明与原文比对，输出接地率与未支持清单（确定性启发式）
 - 🔐 **BYOK** — 密钥 AES-256-GCM 加密落盘，写入前先做远端校验
+- 🔌 **多 provider** — DeepSeek、OpenAI，或任何 OpenAI 兼容端点（`--provider deepseek|openai|custom`）
 - 🧾 **审计与重放** — 会话 JSONL 可查成本/接地，`replay` 可零 token 重放
 - 🟢 **离线模式** — `--provider mock` 与 `causol demo` 无需密钥、不产生费用
 
@@ -70,6 +71,17 @@ causol auth remove --provider deepseek
 ```
 
 密钥写入前会统一清洗：去掉括号粘贴转义符、`Bearer ` 前缀、引号与换行，再校验格式。
+
+| provider | key 环境变量 | 默认端点 | Tier 1/2 · Tier 3 |
+|---|---|---|---|
+| `deepseek` | `DEEPSEEK_API_KEY` | `https://api.deepseek.com` | `deepseek-flash` · `deepseek-v4-pro` |
+| `openai` | `OPENAI_API_KEY` | `https://api.openai.com/v1` | `gpt-4o-mini` · `gpt-4o` |
+| `custom` | `CAUSOL_API_KEY` | 由 `CAUSOL_BASE_URL` 指定 | `CAUSOL_MODEL`（或 `CAUSOL_MODEL_SMALL` / `CAUSOL_MODEL_LARGE`） |
+
+- 端点可用 `CAUSOL_DEEPSEEK_BASE_URL` / `CAUSOL_OPENAI_BASE_URL` 覆盖（代理或自建网关）
+- 模型可用 `CAUSOL_MODEL_SMALL` / `CAUSOL_MODEL_LARGE` 覆盖
+- `custom` 要求设置 `CAUSOL_BASE_URL`（含版本路径，如 `https://host/v1`），key 长度 ≥ 8 即可
+- 未知模型没有价目表时按最贵已知档计价，成本只高不低
 
 ### 📊 生成
 

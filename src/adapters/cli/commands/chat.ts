@@ -239,7 +239,10 @@ export function registerChatCommand(program: Command): void {
   program
     .command("chat")
     .description("交互式会话：会话级记忆，改图不重画")
-    .option("--provider <name>", "mock | deepseek（脚本模式默认 mock，交互模式默认 deepseek）")
+    .option(
+      "--provider <name>",
+      "mock | deepseek | openai | custom（脚本模式默认 mock，交互模式默认 deepseek）",
+    )
     .option("--script <file>", "按行执行脚本后退出（演示/测试用）")
     .action(async (options: { provider?: string; script?: string }) => {
       process.exitCode = await startChat(options);

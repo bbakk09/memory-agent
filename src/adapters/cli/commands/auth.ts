@@ -7,8 +7,8 @@ import {
   ENV_KEY_NAMES,
   PROVIDERS,
   addKey,
+  keyFormatOk,
   listKeys,
-  looksLikeKey,
   removeKey,
   sanitizeKey,
   type ProviderId,
@@ -129,8 +129,11 @@ async function runAdd(providerArg: string | undefined, input: KeyInput): Promise
       message: `粘贴 ${provider} API Key（输入不回显，可直接 Ctrl+V）:`,
       validate: (value) => {
         const cleaned = sanitizeKey(value ?? "");
-        if (cleaned.length < 20) return "这个长度不像一个 API Key";
-        if (!looksLikeKey(cleaned)) return "DeepSeek 的 key 形如 sk-...（粘贴内容已自动清理引号与换行）";
+        if (!keyFormatOk(provider, cleaned)) {
+          return provider === "custom"
+            ? "自定义端点的 key 至少需要 8 个字符"
+            : "DeepSeek/OpenAI 的 key 形如 sk-...（粘贴内容已自动清理引号与换行）";
+        }
         return undefined;
       },
     });
@@ -146,8 +149,12 @@ async function runAdd(providerArg: string | undefined, input: KeyInput): Promise
   }
 
   const value = sanitizeKey(raw);
-  if (!looksLikeKey(value)) {
-    say.error("这不像一个 API Key（应形如 sk-...，长度 20 以上）");
+  if (!keyFormatOk(provider, value)) {
+    say.error(
+      provider === "custom"
+        ? "自定义端点的 key 至少需要 8 个字符"
+        : "这不像一个 API Key（应形如 sk-...，长度 20 以上）",
+    );
     return 2;
   }
 

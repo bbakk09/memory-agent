@@ -61,6 +61,8 @@ function normalizeEdge(raw: unknown): FlowEdge | undefined {
 export interface NormalizeOptions {
   source?: string;
   promptVersion?: string;
+  /** Called when malformed nodes/edges were dropped during normalisation. */
+  onDropped?: (dropped: { nodes: number; edges: number }) => void;
 }
 
 /** Coerce whatever the model produced into a valid FlowSpec, without judging it. */
@@ -76,8 +78,18 @@ export function normalizeSpec(raw: unknown, options: NormalizeOptions = {}): Flo
     throw new FlowSpecParseError('FlowSpec is missing the "edges" array');
   }
 
-  const nodes = record["nodes"].map(normalizeNode).filter((n): n is FlowNode => n !== undefined);
-  const edges = record["edges"].map(normalizeEdge).filter((e): e is FlowEdge => e !== undefined);
+  const rawNodes = record["nodes"];
+  const rawEdges = record["edges"];
+  const nodes = rawNodes.map(normalizeNode).filter((n): n is FlowNode => n !== undefined);
+  const edges = rawEdges.map(normalizeEdge).filter((e): e is FlowEdge => e !== undefined);
+
+  // Dropping malformed entries silently would hide model mistakes; report them
+  // so the caller can turn them into a lint and trigger a repair round.
+  const droppedNodes = rawNodes.length - nodes.length;
+  const droppedEdges = rawEdges.length - edges.length;
+  if (droppedNodes > 0 || droppedEdges > 0) {
+    options.onDropped?.({ nodes: droppedNodes, edges: droppedEdges });
+  }
 
   const kindRaw = asString(record["kind"]);
   const kind = kindRaw !== undefined && KINDS.includes(kindRaw as DiagramKind)

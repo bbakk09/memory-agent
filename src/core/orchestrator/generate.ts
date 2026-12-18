@@ -241,8 +241,15 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
       return;
     }
 
+    let dropped = { nodes: 0, edges: 0 };
     try {
-      spec = parseFlowSpec(result.content, { source: options.source, promptVersion });
+      spec = parseFlowSpec(result.content, {
+        source: options.source,
+        promptVersion,
+        onDropped: (count) => {
+          dropped = count;
+        },
+      });
     } catch (error) {
       const detail = error instanceof FlowSpecParseError ? error.message : String(error);
       yield {
@@ -262,6 +269,13 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
     }
 
     report = validateSpec(spec, { round });
+    if (dropped.nodes > 0 || dropped.edges > 0) {
+      report.lintIssues.push({
+        code: "L_DROPPED_ENTRIES",
+        message: `模型输出中有 ${dropped.nodes} 个无效节点、${dropped.edges} 条无效边被丢弃`,
+        severity: "warn",
+      });
+    }
     const clean = report.syntaxOk && report.lintIssues.length === 0;
     yield {
       type: "validation",

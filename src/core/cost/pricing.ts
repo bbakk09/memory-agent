@@ -19,6 +19,8 @@ export const PRICING_UPDATED_AT = "2026-11-27 (assumed, verify before publishing
 export const PRICES: Record<string, ModelPrice> = {
   "deepseek-flash": { inputPerMTok: 0.14, outputPerMTok: 0.28 },
   "deepseek-v4-pro": { inputPerMTok: 0.55, outputPerMTok: 2.19 },
+  "gpt-4o-mini": { inputPerMTok: 0.15, outputPerMTok: 0.60 },
+  "gpt-4o": { inputPerMTok: 2.50, outputPerMTok: 10.0 },
   // Offline fixtures are free: reported costs are 0 and the summary is tagged
   // `source: "mock"`, so nobody mistakes them for real spend.
   "mock-rule": { inputPerMTok: 0, outputPerMTok: 0 },

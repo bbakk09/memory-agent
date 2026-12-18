@@ -9,18 +9,19 @@ import { CostMeter } from "../core/cost/meter.ts";
 import { priceOf } from "../core/cost/pricing.ts";
 import type { RouterConfig } from "../core/cost/router.ts";
 import type { AgentEvent } from "../core/events.ts";
-import { DeepSeekProvider } from "../core/llm/deepseek.ts";
 import { MockProvider } from "../core/llm/mock.ts";
+import { OpenAiCompatibleProvider } from "../core/llm/openai-compat.ts";
 import type { ModelProvider } from "../core/llm/provider.ts";
 import { generateDiagram } from "../core/orchestrator/generate.ts";
 import { PROMPT_VERSION } from "../core/orchestrator/prompt.ts";
 import type { DiagramKind, FlowSpec, RoutingTier } from "../core/types.ts";
 import { MissingKeyError, resolveApiKey } from "./byok.ts";
+import { baseUrlFor, isProviderId, providerRoutes, type ProviderId } from "./providers.ts";
 import { openMemory } from "./storage/open-memory.ts";
 import { resolvePaths } from "./storage/paths.ts";
 import { openSessionLog } from "./storage/session-log.ts";
 
-export type ProviderChoice = "mock" | "deepseek";
+export type ProviderChoice = "mock" | ProviderId;
 
 export interface DiagramRequest {
   requirements: string;
@@ -50,17 +51,20 @@ export interface PreparedRun {
 }
 
 export function buildRouter(provider: ModelProvider): RouterConfig {
-  const routes: Record<RoutingTier, { provider: string; model: string }> = provider.live
-    ? {
-        1: { provider: provider.id, model: "deepseek-flash" },
-        2: { provider: provider.id, model: "deepseek-flash" },
-        3: { provider: provider.id, model: "deepseek-v4-pro" },
-      }
-    : {
-        1: { provider: provider.id, model: "mock-rule" },
-        2: { provider: provider.id, model: "mock-rule" },
-        3: { provider: provider.id, model: "mock-rule" },
-      };
+  const routes: Record<RoutingTier, { provider: string; model: string }> =
+    provider.live && isProviderId(provider.id)
+      ? providerRoutes(provider.id)
+      : provider.live
+        ? {
+            1: { provider: provider.id, model: process.env["CAUSOL_MODEL"] ?? "custom-model" },
+            2: { provider: provider.id, model: process.env["CAUSOL_MODEL"] ?? "custom-model" },
+            3: { provider: provider.id, model: process.env["CAUSOL_MODEL"] ?? "custom-model" },
+          }
+        : {
+            1: { provider: provider.id, model: "mock-rule" },
+            2: { provider: provider.id, model: "mock-rule" },
+            3: { provider: provider.id, model: "mock-rule" },
+          };
 
   return {
     routes,
@@ -78,9 +82,16 @@ export async function prepareRun(request: DiagramRequest, sessionId: string): Pr
   if (choice === "mock") {
     provider = new MockProvider(request.script === undefined ? {} : { scripted: request.script });
   } else {
-    const resolved = await resolveApiKey("deepseek");
+    if (!isProviderId(choice)) {
+      throw new Error(`未知 provider: ${String(choice)}（可选: mock, deepseek, openai, custom）`);
+    }
+    const resolved = await resolveApiKey(choice);
     keySource = resolved.source;
-    provider = new DeepSeekProvider({ apiKey: resolved.key });
+    provider = new OpenAiCompatibleProvider({
+      id: choice,
+      apiKey: resolved.key,
+      baseUrl: baseUrlFor(choice),
+    });
   }
 
   return {

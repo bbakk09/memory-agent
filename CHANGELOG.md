@@ -4,6 +4,20 @@
 
 > 注：`v0.5.0` 之前命令名为 `agent`，以下历史条目中的命令已统一写作 `causol`。
 
+## 🔌 [0.9.0] - 2026-12-18
+
+### ✨ 新增
+
+- **多 provider 支持**：`deepseek`、`openai`、`custom`（任意 OpenAI 兼容端点）；共享 `OpenAiCompatibleProvider`，由 `src/application/providers.ts` 定义 base URL 与分层模型
+- 环境变量：`OPENAI_API_KEY`、`CAUSOL_API_KEY`+`CAUSOL_BASE_URL`、`CAUSOL_MODEL` / `CAUSOL_MODEL_SMALL` / `CAUSOL_MODEL_LARGE`、`CAUSOL_DEEPSEEK_BASE_URL` / `CAUSOL_OPENAI_BASE_URL`
+- **丢弃计数上报**：解析模型输出时被丢弃的非法节点/边以 `L_DROPPED_ENTRIES` lint 上报并触发修复轮次
+- 价目表补充 `gpt-4o-mini` / `gpt-4o`（假设值）
+
+### 🔄 变更
+
+- `DeepSeekProvider` 成为 `OpenAiCompatibleProvider` 的薄预设；`causol doctor` 的 `--probe` 逐个校验已配置的 provider
+- `custom` provider 的 key 可以是任意 ≥ 8 字符的串；DeepSeek / OpenAI 仍要求 `sk-` 格式
+
 ## 🛡️ [0.8.0] - 2026-12-18
 
 ### ✨ 新增

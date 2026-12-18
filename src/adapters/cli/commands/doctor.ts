@@ -6,10 +6,11 @@ import chalk from "chalk";
 import { Command } from "commander";
 
 import { listKeys, resolveApiKey } from "../../../application/byok.ts";
+import { baseUrlFor } from "../../../application/providers.ts";
 import { MEMORY_SCHEMA_VERSION, SqliteMemory } from "../../../application/storage/memory-store.ts";
 import { openMemory } from "../../../application/storage/open-memory.ts";
 import { resolvePaths } from "../../../application/storage/paths.ts";
-import { DeepSeekProvider } from "../../../core/llm/deepseek.ts";
+import { OpenAiCompatibleProvider } from "../../../core/llm/openai-compat.ts";
 import { findBrowser, findMermaidCli } from "../render-svg.ts";
 
 type Status = "ok" | "warn" | "fail";
@@ -75,20 +76,28 @@ async function checkKeys(probe: boolean): Promise<Check[]> {
   }
 
   if (probe && rows.some((row) => row.source !== null)) {
-    try {
-      const { key } = await resolveApiKey("deepseek");
-      const models = await new DeepSeekProvider({ apiKey: key }).verify();
-      checks.push({
-        name: "密钥探针",
-        status: "ok",
-        detail: `远端可用模型 ${models.join(", ")}`,
-      });
-    } catch (error) {
-      checks.push({
-        name: "密钥探针",
-        status: "fail",
-        detail: error instanceof Error ? error.message : String(error),
-      });
+    for (const row of rows) {
+      if (row.source === null) continue;
+      try {
+        const { key } = await resolveApiKey(row.provider);
+        const verifier = new OpenAiCompatibleProvider({
+          id: row.provider,
+          apiKey: key,
+          baseUrl: baseUrlFor(row.provider),
+        });
+        const models = await verifier.verify();
+        checks.push({
+          name: `密钥探针 ${row.provider}`,
+          status: "ok",
+          detail: `远端可用模型 ${models.join(", ")}`,
+        });
+      } catch (error) {
+        checks.push({
+          name: `密钥探针 ${row.provider}`,
+          status: "fail",
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
   } else if (rows.some((row) => row.source !== null)) {
     checks.push({ name: "密钥探针", status: "ok", detail: "跳过（加 --probe 做一次免费远端校验）" });

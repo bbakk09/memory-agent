@@ -72,7 +72,7 @@ export function registerDiagramCommand(program: Command): void {
     .description("从需求文本生成流程图（FlowSpec → Mermaid）")
     .requiredOption("--from <text>", "需求文本，或一个 .md/.txt 文件路径")
     .option("--type <kind>", `图类型: ${KINDS.join(" | ")}`, "flowchart")
-    .option("--provider <name>", "mock | deepseek", "deepseek")
+    .option("--provider <name>", "mock | deepseek | openai | custom", "deepseek")
     .option("--budget <usd>", "单任务成本上限（美元）")
     .option("--no-memory", "跳过记忆检索（调试用）")
     .option("--grounding-gate", "接地率不达标时失败退出，而不是只报告")

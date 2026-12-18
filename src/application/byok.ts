@@ -8,19 +8,13 @@
  * key come from?" always has exactly one answer.
  */
 import { KeyVault, maskKey } from "../core/byok/vault.ts";
-import { DeepSeekProvider } from "../core/llm/deepseek.ts";
+import { OpenAiCompatibleProvider } from "../core/llm/openai-compat.ts";
+import { ENV_KEY_NAMES, PROVIDER_IDS, baseUrlFor, isProviderId, type ProviderId } from "./providers.ts";
 import { fileStore, loadOrCreateMasterKey, resolvePaths } from "./storage/paths.ts";
 
-export const PROVIDERS = ["deepseek"] as const;
-export type ProviderId = (typeof PROVIDERS)[number];
-
-export const ENV_KEY_NAMES: Record<ProviderId, string> = {
-  deepseek: "DEEPSEEK_API_KEY",
-};
-
-export function isProviderId(value: string): value is ProviderId {
-  return (PROVIDERS as readonly string[]).includes(value);
-}
+export { ENV_KEY_NAMES, isProviderId };
+export const PROVIDERS = PROVIDER_IDS;
+export type { ProviderId };
 
 export class MissingKeyError extends Error {
   readonly provider: string;
@@ -60,6 +54,15 @@ export function looksLikeKey(candidate: string): boolean {
   return /^sk-[A-Za-z0-9_-]{16,}$/.test(candidate);
 }
 
+/**
+ * Provider-aware format check: DeepSeek/OpenAI keys are `sk-...`; a custom
+ * OpenAI-compatible endpoint (self-hosted, proxy) may accept any token.
+ */
+export function keyFormatOk(provider: ProviderId, candidate: string): boolean {
+  if (provider === "deepseek" || provider === "openai") return looksLikeKey(candidate);
+  return candidate.length >= 8;
+}
+
 async function openVault(): Promise<KeyVault> {
   const paths = resolvePaths();
   const masterKey = await loadOrCreateMasterKey(paths.masterKeyFile);
@@ -91,10 +94,18 @@ export interface AddKeyResult {
 /** Verifies the key against the provider *before* storing it. */
 export async function addKey(provider: ProviderId, apiKey: string): Promise<AddKeyResult> {
   const cleaned = sanitizeKey(apiKey);
-  if (!looksLikeKey(cleaned)) {
-    throw new Error("这不像一个 API Key（应形如 sk-...，长度 20 以上）");
+  if (!keyFormatOk(provider, cleaned)) {
+    throw new Error(
+      provider === "custom"
+        ? "自定义端点的 key 至少需要 8 个字符"
+        : "这不像一个 API Key（应形如 sk-...，长度 20 以上）",
+    );
   }
-  const probe = new DeepSeekProvider({ apiKey: cleaned });
+  const probe = new OpenAiCompatibleProvider({
+    id: provider,
+    apiKey: cleaned,
+    baseUrl: baseUrlFor(provider),
+  });
   const models = await probe.verify();
   const vault = await openVault();
   await vault.set(provider, cleaned);
