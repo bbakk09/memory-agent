@@ -6,7 +6,8 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.6.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.7.0-orange)](CHANGELOG.md)
+[![CI](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
 
@@ -212,11 +213,14 @@ src/
 ```bash
 pnpm dev -- demo     # 直接跑 TS
 pnpm verify          # typecheck + lint + test + build
+pnpm repro           # 确定性 mock 评测跑两次，对照 eval/expected-mock.json
 pnpm typecheck
 pnpm test            # node:test
 pnpm lint            # 架构边界检查
 pnpm build           # 产出 dist/
 ```
+
+`pnpm repro -- --update` 用于在你**有意**改变评测结果时更新基准文件。
 
 ---
 
@@ -224,7 +228,7 @@ pnpm build           # 产出 dist/
 
 - 🌐 接地校验是启发式：同义改写可能误报，长实体可能漏报；不覆盖边上的条件分支
 - 💵 成本价格表是人工假设值（`src/core/cost/pricing.ts`），引用前需核对官方价目
-- 🔎 记忆检索是关键词 / 二元组匹配，不是向量检索
+- 🔎 记忆检索是关键词分词（`Intl.Segmenter`）匹配，不是向量检索；同义词（如「等了很久」 vs 「超时」）仍命中不了
 - 🔑 密钥保护是文件级（AES-256-GCM + 文件权限），不防已获得系统账户权限的攻击者
 - 📝 自然语言改图未实现；会话中的编辑是确定性指令
 

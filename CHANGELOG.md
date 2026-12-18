@@ -4,6 +4,19 @@
 
 > 注：`v0.5.0` 之前命令名为 `agent`，以下历史条目中的命令已统一写作 `causol`。
 
+## 🧪 [0.7.0] - 2026-12-18
+
+### ✨ 新增
+
+- **检索分词**：`Intl.Segmenter` 中文分词（词典词直接使用，连续单字合并为二元组），零依赖；mock 评测记忆命中率 0.8 → 0.9
+- **`pnpm repro`**：用 mock provider 连续跑两次评测，结果必须彼此一致且与 `eval/expected-mock.json` 一致；不一致时列出差异
+- **CI**：`.github/workflows/ci.yml` 在 Node 24 上运行 `pnpm verify` 与 `pnpm repro`
+- 评测基准文件 `eval/expected-mock.json`（10 份文档、20 次运行）
+
+### 🔄 变更
+
+- `rank.ts` 打分改为词级重合度（coverage/recall 各半），保留字符二元组回退
+
 ## 🔒 [0.6.0] - 2026-12-18
 
 ### ✨ 新增

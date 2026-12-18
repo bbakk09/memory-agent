@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "provider": "mock",
+  "samples": 10,
+  "runs": 20,
+  "failedRuns": [],
+  "firstRenderSuccessRate": 1,
+  "avgRepairRounds": 0,
+  "groundingRate": 1,
+  "avgCostPerTask": 0,
+  "memoryHitRate": 0.9,
+  "memoryNetCost": 0,
+  "docs": [
+    {
+      "doc": "coupon-issue.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 0,
+      "tier": 3
+    },
+    {
+      "doc": "inventory-deduct.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 4,
+      "tier": 1
+    },
+    {
+      "doc": "invoice-apply.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 6,
+      "tier": 1
+    },
+    {
+      "doc": "logistics-push.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 7,
+      "tier": 1
+    },
+    {
+      "doc": "order-cancel.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 8,
+      "tier": 1
+    },
+    {
+      "doc": "payment-retry.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 9,
+      "tier": 1
+    },
+    {
+      "doc": "reconciliation.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 9,
+      "tier": 1
+    },
+    {
+      "doc": "refund-flow.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 10,
+      "tier": 1
+    },
+    {
+      "doc": "risk-review.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 10,
+      "tier": 1
+    },
+    {
+      "doc": "user-login.md",
+      "firstRoundClean": true,
+      "rounds": 1,
+      "groundingRate": 1,
+      "memoryHits": 9,
+      "tier": 1
+    }
+  ]
+}

@@ -1,12 +1,22 @@
 /**
  * Retrieval scoring.
  *
- * Keyword/bigram overlap rather than embeddings, for v0.1. Rationale: no extra
- * API call, no vector store, fully explainable ("why did this hit?"), and the
- * dataset is small enough that brute force is fine. Embeddings are an upgrade
- * path, not a prerequisite.
+ * Word-level overlap using the built-in `Intl.Segmenter` (no dependency, no API
+ * call), with a character-bigram fallback for runtimes without it. This is still
+ * lexical — synonyms remain a known gap — but word tokens are a better signal
+ * than character bigrams for Chinese, where common characters otherwise create
+ * matches between unrelated sentences.
+ *
+ * Embeddings remain an upgrade path, not a prerequisite.
  */
 const PUNCT = /[\s，。；：、！？（）()【】「」"'`~!@#$%^&*+=|\\/<>,.:;?\-_\[\]{}…]/g;
+
+/** Function words that carry no topic signal; removing them cuts noise. */
+const STOPWORDS = new Set([
+  "的", "了", "是", "和", "在", "为", "有", "与", "及", "或", "等", "个", "这", "那",
+  "吗", "呢", "吧", "啊", "也", "就", "都", "而", "但", "并", "且", "则", "于", "之",
+  "其", "我", "你", "他", "她", "它", "们", "一个",
+]);
 
 export function normalizeForSearch(text: string): string {
   return text.toLowerCase().replace(PUNCT, "");
@@ -21,20 +31,72 @@ export function bigramsOf(text: string): string[] {
   return grams;
 }
 
+const segmenter: Intl.Segmenter | undefined =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("zh", { granularity: "word" })
+    : undefined;
+
+/**
+ * Splits text into word-like tokens (CJK words, latin words, numbers).
+ *
+ * ICU's Chinese word breaker knows common words but returns single characters
+ * for unknown ones (超时 → 超, 时). Runs of consecutive single CJK characters are
+ * therefore merged back into character bigrams, which keeps dictionary words
+ * when available and the old bigram signal when not.
+ */
+export function tokenize(text: string): string[] {
+  if (segmenter === undefined) return bigramsOf(text);
+
+  const tokens: string[] = [];
+  let singles: string[] = [];
+
+  const flush = (): void => {
+    if (singles.length === 1) {
+      tokens.push(singles[0] as string);
+    } else {
+      for (let i = 0; i < singles.length - 1; i += 1) {
+        tokens.push(`${singles[i]}${singles[i + 1]}`);
+      }
+    }
+    singles = [];
+  };
+
+  for (const segment of segmenter.segment(text.toLowerCase())) {
+    if (!segment.isWordLike) {
+      flush();
+      continue;
+    }
+    const piece = segment.segment;
+    if ([...piece].length === 1 && /[\u4e00-\u9fff]/.test(piece)) {
+      singles.push(piece);
+    } else {
+      flush();
+      tokens.push(piece);
+    }
+  }
+  flush();
+  return tokens;
+}
+
+function contentTokens(text: string): string[] {
+  return tokenize(text).filter((token) => !STOPWORDS.has(token));
+}
+
 /** Relevance of `candidate` to `query`, 0..1. */
 export function scoreRelevance(query: string, candidate: string): number {
-  const queryGrams = new Set(bigramsOf(query));
-  if (queryGrams.size === 0) return 0;
+  const queryTokens = new Set(contentTokens(query));
+  if (queryTokens.size === 0) return 0;
 
-  const candidateGrams = bigramsOf(candidate);
-  if (candidateGrams.length === 0) return 0;
+  const candidateTokens = new Set(contentTokens(candidate));
+  if (candidateTokens.size === 0) return 0;
 
-  const hits = candidateGrams.filter((gram) => queryGrams.has(gram)).length;
-  const coverage = hits / candidateGrams.length;
+  let overlap = 0;
+  for (const token of candidateTokens) {
+    if (queryTokens.has(token)) overlap += 1;
+  }
 
-  const queryHits = [...queryGrams].filter((gram) => normalizeForSearch(candidate).includes(gram)).length;
-  const recall = queryHits / queryGrams.size;
-
+  const coverage = overlap / candidateTokens.size;
+  const recall = overlap / queryTokens.size;
   return Math.min(1, coverage * 0.5 + recall * 0.5);
 }
 
