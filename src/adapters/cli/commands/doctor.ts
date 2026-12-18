@@ -6,6 +6,7 @@ import chalk from "chalk";
 import { Command } from "commander";
 
 import { listKeys, resolveApiKey } from "../../../application/byok.ts";
+import { resolveEmbeddingClient } from "../../../application/embeddings.ts";
 import { baseUrlFor } from "../../../application/providers.ts";
 import { MEMORY_SCHEMA_VERSION, SqliteMemory } from "../../../application/storage/memory-store.ts";
 import { openMemory } from "../../../application/storage/open-memory.ts";
@@ -104,6 +105,26 @@ async function checkKeys(probe: boolean): Promise<Check[]> {
   }
 
   return checks;
+}
+
+function checkEmbeddings(): Check {
+  try {
+    const client = resolveEmbeddingClient();
+    if (client === undefined) {
+      return {
+        name: "向量检索",
+        status: "ok",
+        detail: "未配置（关键词检索；设置 CAUSOL_EMBEDDING_* 或 OPENAI_API_KEY 启用）",
+      };
+    }
+    return { name: "向量检索", status: "ok", detail: `已配置 ${client.model}` };
+  } catch (error) {
+    return {
+      name: "向量检索",
+      status: "warn",
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function checkMemory(paths: ReturnType<typeof resolvePaths>): Check[] {
@@ -238,6 +259,7 @@ async function runDoctor(probe: boolean, json: boolean): Promise<number> {
 
   checks.push(...(await checkKeys(probe)));
   checks.push(...checkMemory(paths));
+  checks.push(checkEmbeddings());
   checks.push(await checkSessions(paths));
   checks.push(...checkRenderer());
 

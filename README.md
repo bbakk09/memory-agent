@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.10.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.11.0-orange)](CHANGELOG.md)
 [![CI](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
@@ -24,6 +24,7 @@ causol diagram generate --from ./requirements.md --budget 0.05
 - 🧭 **FlowSpec 中间表示** — 需求文本 → `FlowSpec` → Mermaid，支持 `flowchart` / `sequence` / `state`
 - ✅ **校验与修复** — 语法错误阻断输出；孤立节点、不可达节点、自环、重复边、决策节点缺分支/缺标签作为 lint，触发有限轮次自动修复
 - 🧠 **四层记忆** — `working`（会话内）/ `semantic`（事实）/ `episodic`（发生过什么 + 完整 FlowSpec）/ `procedural`（可复用计划）
+- 🔎 **混合检索** — 默认关键词分词；配置 embedding 后按向量余弦 + 关键词混合排序
 - 🔁 **记忆折叠** — 恢复已存 `FlowSpec`，`/rename` 等指令直接改 IR，**不调用模型、成本为零**
 - 💰 **成本路由** — 依据记忆命中数、条件分支数、文本长度选择模型档位，并给出理由与预估
 - 📏 **成本计量** — 每次模型调用都过计量器，按 token 计费；调用前按剩余预算限制 `max_tokens`，预算不足时直接拒绝（`E_BUDGET`）
@@ -114,7 +115,18 @@ causol memory forget --tier working
 causol memory export [--out memory.json]
 causol memory purge --older-than 30d [--dry-run] [--json]   # 清理过期记忆、流程图与会话日志
 causol memory encrypt [--json]                              # 启用字段级加密并迁移已有数据
+causol memory reindex [--force] [--json]                    # 为已有记忆计算向量（需配置 embedding）
 ```
+
+**向量检索（可选）**：默认是关键词分词检索。配置一个 OpenAI 兼容的 embeddings 端点即可开启混合检索（向量余弦 + 关键词）：
+
+| 变量 | 说明 |
+|---|---|
+| `CAUSOL_EMBEDDING_BASE_URL` | 端点（含版本路径），默认 `https://api.openai.com/v1` |
+| `CAUSOL_EMBEDDING_API_KEY` | 密钥；缺省回退 `OPENAI_API_KEY` |
+| `CAUSOL_EMBEDDING_MODEL` | 模型，默认 `text-embedding-3-small` |
+
+只设置 `OPENAI_API_KEY` 时自动启用 OpenAI embeddings。配置后新写入的记忆自动向量化，旧记忆用 `causol memory reindex` 补齐；embedding 失败会自动回退关键词检索，不会让生成失败。embedding 调用的费用暂未计入 `costSummary`。
 
 > 数据落盘策略见下方「隐私与数据」。
 
@@ -254,7 +266,7 @@ pnpm build           # 产出 dist/
 
 - 🌐 接地校验是启发式：同义改写可能误报，长实体可能漏报；不覆盖边上的条件分支
 - 💵 成本价格表是人工假设值（`src/core/cost/pricing.ts`），引用前需核对官方价目
-- 🔎 记忆检索是关键词分词（`Intl.Segmenter`）匹配，不是向量检索；同义词（如「等了很久」 vs 「超时」）仍命中不了
+- 🔎 默认检索是关键词分词（`Intl.Segmenter`）；配置 embedding 后为混合检索（向量 + 关键词）。未配置时同义词（如「等了很久」 vs 「超时」）仍命中不了；embedding 调用费用未计入成本汇总
 - 🔑 密钥保护是文件级（AES-256-GCM + 文件权限），不防已获得系统账户权限的攻击者
 - 📝 自然语言改图依赖启发式意图判断（含修改动词且不含生成动词才按改图处理），解析本身需要一次模型调用；确定性命令（`/rename` 等）不走模型
 

@@ -21,6 +21,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { estimateTokens } from "../../core/llm/provider.ts";
+import type { EmbeddingClient } from "../../core/llm/embeddings.ts";
 import { extractFacts } from "../../core/memory/extract.ts";
 import { gateMemory } from "../../core/memory/gate.ts";
 import type {
@@ -29,12 +30,12 @@ import type {
   MemoryQueryResult,
   MemoryWriteResult,
 } from "../../core/memory/port.ts";
-import { rankItems } from "../../core/memory/rank.ts";
+import { cosineSimilarity, scoreRelevance } from "../../core/memory/rank.ts";
 import type { DiagramRecord, FlowSpec, MemoryItem, MemoryTier } from "../../core/types.ts";
 import { decryptField, encryptField, isEncryptedField } from "./field-crypto.ts";
 
-/** Bumped when the on-disk shape changes. v2 added the `diagrams` table. */
-export const MEMORY_SCHEMA_VERSION = 2;
+/** Bumped when the on-disk shape changes. v2 added `diagrams`; v3 added `embeddings`. */
+export const MEMORY_SCHEMA_VERSION = 3;
 
 interface MemoryRow {
   id: string;
@@ -82,17 +83,21 @@ function stableJson(value: unknown): string {
 
 export interface SqliteMemoryOptions {
   encryptionKey?: Buffer;
+  /** Optional embedding client; without it retrieval stays lexical. */
+  embedder?: EmbeddingClient;
 }
 
 export class SqliteMemory implements MemoryPort {
   private readonly db: DatabaseSync;
   private readonly sessionId: string;
   private readonly key: Buffer | undefined;
+  private readonly embedder: EmbeddingClient | undefined;
 
-  private constructor(db: DatabaseSync, sessionId: string, key?: Buffer) {
+  private constructor(db: DatabaseSync, sessionId: string, key?: Buffer, embedder?: EmbeddingClient) {
     this.db = db;
     this.sessionId = sessionId;
     this.key = key;
+    this.embedder = embedder;
   }
 
   static open(dbPath: string, sessionId: string, options: SqliteMemoryOptions = {}): SqliteMemory {
@@ -128,6 +133,15 @@ export class SqliteMemory implements MemoryPort {
         updated_at TEXT NOT NULL
       );
     `);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS embeddings (
+        memory_id TEXT PRIMARY KEY,
+        vector TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dim INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `);
 
     const existing = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as
       | { value: string }
@@ -152,7 +166,7 @@ export class SqliteMemory implements MemoryPort {
       }
     }
 
-    return new SqliteMemory(db, sessionId, options.encryptionKey);
+    return new SqliteMemory(db, sessionId, options.encryptionKey, options.embedder);
   }
 
   // ---- encryption -------------------------------------------------------
@@ -278,22 +292,54 @@ export class SqliteMemory implements MemoryPort {
   }
 
   async query(requirements: string, tiers: MemoryTier[]): Promise<MemoryQueryResult[]> {
+    let queryVector: number[] | undefined;
+    if (this.embedder !== undefined) {
+      try {
+        const vectors = await this.embedder.embed([requirements]);
+        queryVector = vectors[0];
+      } catch {
+        queryVector = undefined; // fall back to lexical
+      }
+    }
+
     const results: MemoryQueryResult[] = [];
     for (const tier of tiers) {
       const rows = this.rowsForTier(tier);
-      const ranked = rankItems(
-        requirements,
-        rows.map((row) => ({ id: row.id, content: row.content, row })),
-        5,
-      );
-      const items: MemoryItem[] = ranked.map(({ item, score }) => ({
-        id: item.id,
+      const vectorById = new Map<string, number[]>();
+      if (queryVector !== undefined) {
+        for (const row of rows) {
+          const vector = this.loadVector(row.id);
+          if (vector !== undefined && vector.length === queryVector.length) {
+            vectorById.set(row.id, vector);
+          }
+        }
+      }
+
+      const scored = rows
+        .map((row) => {
+          const lexical = scoreRelevance(requirements, row.content);
+          const vector = vectorById.get(row.id);
+          let score = lexical;
+          if (vector !== undefined && queryVector !== undefined) {
+            const cosine = Math.max(0, cosineSimilarity(queryVector, vector));
+            // Hybrid: paraphrase hits come from the vector, exact term hits from
+            // the lexical score; neither alone would cover both cases.
+            score = Math.max(lexical, 0.7 * cosine + 0.3 * lexical);
+          }
+          return { row, score };
+        })
+        .filter((entry) => entry.score > 0.12)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+
+      const items: MemoryItem[] = scored.map(({ row, score }) => ({
+        id: row.id,
         tier,
-        content: item.content,
-        ...(item.row.source === null ? {} : { source: item.row.source }),
+        content: row.content,
+        ...(row.source === null ? {} : { source: row.source }),
         score: Number(score.toFixed(3)),
-        createdAt: item.row.created_at,
-        schemaVersion: item.row.schema_version,
+        createdAt: row.created_at,
+        schemaVersion: row.schema_version,
       }));
       results.push({
         tier,
@@ -311,6 +357,7 @@ export class SqliteMemory implements MemoryPort {
     sessionId: string;
   }): Promise<MemoryWriteResult[]> {
     const written: MemoryWriteResult[] = [];
+    const toEmbed: { id: string; content: string }[] = [];
 
     const facts = extractFacts(input.requirements);
     let inserted = 0;
@@ -323,7 +370,10 @@ export class SqliteMemory implements MemoryPort {
         scope: "global",
         meta: { kind: fact.kind, flowspec: input.spec.title },
       });
-      if (id !== null) inserted += 1;
+      if (id !== null) {
+        inserted += 1;
+        toEmbed.push({ id, content: fact.content });
+      }
     }
     if (inserted > 0) written.push({ tier: "semantic", count: inserted });
 
@@ -331,9 +381,10 @@ export class SqliteMemory implements MemoryPort {
       .slice(0, 6)
       .map((node) => node.label)
       .join(" → ");
+    const planContent = `计划「${input.spec.title}」：${planLabels}`;
     const planId = this.insert({
       tier: "procedural",
-      content: `计划「${input.spec.title}」：${planLabels}`,
+      content: planContent,
       source: input.spec.meta?.source ?? null,
       sessionId: null,
       scope: "global",
@@ -343,7 +394,10 @@ export class SqliteMemory implements MemoryPort {
         promptVersion: input.spec.meta?.promptVersion ?? "",
       },
     });
-    if (planId !== null) written.push({ tier: "procedural", count: 1 });
+    if (planId !== null) {
+      written.push({ tier: "procedural", count: 1 });
+      toEmbed.push({ id: planId, content: planContent });
+    }
 
     const workingId = this.insert({
       tier: "working",
@@ -353,8 +407,12 @@ export class SqliteMemory implements MemoryPort {
       scope: input.sessionId,
       meta: { flowspec: input.spec.title },
     });
-    if (workingId !== null) written.push({ tier: "working", count: 1 });
+    if (workingId !== null) {
+      written.push({ tier: "working", count: 1 });
+      toEmbed.push({ id: workingId, content: `${input.spec.title}（${input.spec.nodes.length} 节点）` });
+    }
 
+    await this.embedEntries(toEmbed);
     return written;
   }
 
@@ -429,20 +487,25 @@ export class SqliteMemory implements MemoryPort {
     }
 
     const content = `生成「${input.spec.title}」：${input.spec.nodes.length} 节点 / ${input.spec.edges.length} 边（${diagramId}）`;
+    const insertedEpisodeId = this.insert({
+      tier: "episodic",
+      content,
+      source: input.spec.meta?.source ?? null,
+      sessionId: null,
+      scope: `episode:${diagramId}`,
+      meta: {
+        diagramId,
+        sessionId: input.sessionId,
+        nodes: String(input.spec.nodes.length),
+        edges: String(input.spec.edges.length),
+      },
+    });
+    if (insertedEpisodeId !== null) {
+      await this.embedEntries([{ id: insertedEpisodeId, content }]);
+    }
     const episodeId =
-      this.insert({
-        tier: "episodic",
-        content,
-        source: input.spec.meta?.source ?? null,
-        sessionId: null,
-        scope: `episode:${diagramId}`,
-        meta: {
-          diagramId,
-          sessionId: input.sessionId,
-          nodes: String(input.spec.nodes.length),
-          edges: String(input.spec.edges.length),
-        },
-      }) ?? `m_${createHash("sha1").update(content).digest("hex").slice(0, 12)}`;
+      insertedEpisodeId ??
+      `m_${createHash("sha1").update(content).digest("hex").slice(0, 12)}`;
 
     return { diagramId, episodeId, created, revision };
   }
@@ -563,6 +626,121 @@ export class SqliteMemory implements MemoryPort {
       .prepare("SELECT * FROM memories ORDER BY created_at")
       .all() as unknown as MemoryRow[];
     return rows.map((row) => this.decryptMemoryRow(row));
+  }
+
+  /** True when a vector backend is wired in; false keeps retrieval lexical. */
+  hasEmbedder(): boolean {
+    return this.embedder !== undefined;
+  }
+
+  /**
+   * Re-embeds stored memories (all of them with `force`, otherwise only those
+   * without a vector). Safe to re-run; failures are counted, not thrown.
+   */
+  async reindexEmbeddings(force = false): Promise<{
+    total: number;
+    embedded: number;
+    failed: number;
+    skipped: number;
+  }> {
+    if (this.embedder === undefined) {
+      throw new Error(
+        "未配置 embedding 客户端：设置 CAUSOL_EMBEDDING_BASE_URL / CAUSOL_EMBEDDING_MODEL / CAUSOL_EMBEDDING_API_KEY，或 OPENAI_API_KEY",
+      );
+    }
+
+    const rows = this.db
+      .prepare("SELECT * FROM memories ORDER BY created_at")
+      .all() as unknown as MemoryRow[];
+    const entries = rows.map((row) => this.decryptMemoryRow(row)).map((row) => ({
+      id: row.id,
+      content: row.content,
+    }));
+
+    let todo = entries;
+    if (!force) {
+      const existing = this.db
+        .prepare("SELECT memory_id FROM embeddings")
+        .all() as unknown as { memory_id: string }[];
+      const have = new Set(existing.map((row) => row.memory_id));
+      todo = entries.filter((entry) => !have.has(entry.id));
+    }
+
+    let embedded = 0;
+    let failed = 0;
+    const batchSize = 64;
+    for (let offset = 0; offset < todo.length; offset += batchSize) {
+      const batch = todo.slice(offset, offset + batchSize);
+      try {
+        const vectors = await this.embedder.embed(batch.map((entry) => entry.content));
+        let ok = 0;
+        for (let index = 0; index < batch.length; index += 1) {
+          const vector = vectors[index];
+          const entry = batch[index];
+          if (vector === undefined || vector.length === 0 || entry === undefined) {
+            failed += 1;
+            continue;
+          }
+          this.saveVector(entry.id, vector);
+          ok += 1;
+        }
+        embedded += ok;
+      } catch {
+        failed += batch.length;
+      }
+    }
+
+    return { total: entries.length, embedded, failed, skipped: entries.length - todo.length };
+  }
+
+  private saveVector(memoryId: string, vector: number[]): void {
+    this.db
+      .prepare(
+        `INSERT INTO embeddings (memory_id, vector, model, dim, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(memory_id) DO UPDATE SET
+           vector = excluded.vector, model = excluded.model, dim = excluded.dim,
+           created_at = excluded.created_at`,
+      )
+      .run(
+        memoryId,
+        JSON.stringify(vector),
+        this.embedder?.model ?? "unknown",
+        vector.length,
+        new Date().toISOString(),
+      );
+  }
+
+  private loadVector(memoryId: string): number[] | undefined {
+    const row = this.db
+      .prepare("SELECT vector FROM embeddings WHERE memory_id = ?")
+      .get(memoryId) as { vector: string } | undefined;
+    if (row === undefined) return undefined;
+    try {
+      const parsed = JSON.parse(row.vector) as unknown;
+      if (Array.isArray(parsed) && parsed.every((value) => typeof value === "number")) {
+        return parsed as number[];
+      }
+    } catch {
+      // corrupt vector: treat as missing, lexical fallback still works
+    }
+    return undefined;
+  }
+
+  private async embedEntries(entries: { id: string; content: string }[]): Promise<void> {
+    if (this.embedder === undefined || entries.length === 0) return;
+    try {
+      const vectors = await this.embedder.embed(entries.map((entry) => entry.content));
+      for (let index = 0; index < entries.length; index += 1) {
+        const vector = vectors[index];
+        const entry = entries[index];
+        if (vector !== undefined && vector.length > 0 && entry !== undefined) {
+          this.saveVector(entry.id, vector);
+        }
+      }
+    } catch {
+      // Embedding is an enhancement: a failure must never break a write.
+    }
   }
 
   close(): void {

@@ -83,6 +83,15 @@ export function registerMemoryCommand(program: Command): void {
     .action(async (options: { json?: boolean }) => {
       process.exitCode = await runEncrypt(options.json === true);
     });
+
+  memory
+    .command("reindex")
+    .description("为全部记忆计算向量（需要配置 embedding）")
+    .option("--force", "重新计算已有向量")
+    .option("--json", "输出 JSON")
+    .action(async (options: { force?: boolean; json?: boolean }) => {
+      process.exitCode = await runReindex(options.force === true, options.json === true);
+    });
 }
 
 async function runList(options: {
@@ -262,6 +271,30 @@ async function runEncrypt(json: boolean): Promise<number> {
       );
       process.stdout.write(
         chalk.dim("之后读写自动加解密；master key 与密钥库共用，备份时务必包含它。\n"),
+      );
+    }
+    return 0;
+  } finally {
+    store.close();
+  }
+}
+
+async function runReindex(force: boolean, json: boolean): Promise<number> {
+  const store = openStore();
+  try {
+    if (!store.hasEmbedder()) {
+      const message =
+        "未配置 embedding 客户端：设置 CAUSOL_EMBEDDING_BASE_URL / CAUSOL_EMBEDDING_MODEL / CAUSOL_EMBEDDING_API_KEY，或 OPENAI_API_KEY";
+      if (json) process.stdout.write(`${JSON.stringify({ version: 1, error: message }, null, 2)}\n`);
+      else process.stderr.write(`${chalk.red("✖")} ${message}\n`);
+      return 2;
+    }
+    const result = await store.reindexEmbeddings(force);
+    if (json) {
+      process.stdout.write(`${JSON.stringify({ version: 1, ...result }, null, 2)}\n`);
+    } else {
+      process.stdout.write(
+        `${chalk.green("✓")} 向量化完成：共 ${result.total} 条，新算 ${result.embedded} 条，跳过 ${result.skipped} 条，失败 ${result.failed} 条\n`,
       );
     }
     return 0;

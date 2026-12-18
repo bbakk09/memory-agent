@@ -100,6 +100,24 @@ export function scoreRelevance(query: string, candidate: string): number {
   return Math.min(1, coverage * 0.5 + recall * 0.5);
 }
 
+/** Cosine similarity of two vectors, 0 when either is empty or zero-length. */
+export function cosineSimilarity(a: number[], b: number[]): number {
+  const length = Math.min(a.length, b.length);
+  if (length === 0) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < length; i += 1) {
+    const x = a[i] as number;
+    const y = b[i] as number;
+    dot += x * y;
+    normA += x * x;
+    normB += y * y;
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / Math.sqrt(normA * normB);
+}
+
 export interface RankableItem {
   id: string;
   content: string;

@@ -4,6 +4,20 @@
 
 > 注：`v0.5.0` 之前命令名为 `agent`，以下历史条目中的命令已统一写作 `causol`。
 
+## 🔎 [0.11.0] - 2026-12-18
+
+### ✨ 新增
+
+- **向量检索**：OpenAI 兼容 `/embeddings` 客户端（`src/core/llm/embeddings.ts`，零依赖），记忆库新增 `embeddings` 表（schema v3，自动创建）
+- 查询时按「向量余弦 0.7 + 关键词 0.3」与关键词取较大值做混合排序；未配置 embedding 或调用失败时自动回退关键词检索
+- 新写入的记忆自动向量化；`causol memory reindex [--force]` 为历史记忆补算向量
+- `causol doctor` 增加「向量检索」状态检查
+- 配置：`CAUSOL_EMBEDDING_BASE_URL` / `CAUSOL_EMBEDDING_API_KEY` / `CAUSOL_EMBEDDING_MODEL`，或仅设置 `OPENAI_API_KEY` 自动启用
+
+### 🔄 变更
+
+- 记忆库 schema 升到 v3（新增 `embeddings` 表），旧库打开时自动创建
+
 ## 💬 [0.10.0] - 2026-12-18
 
 ### ✨ 新增
