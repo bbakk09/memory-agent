@@ -99,6 +99,32 @@ export function validateSpec(spec: FlowSpec, options: ValidationOptions = {}): V
     }
   }
 
+  // Decision nodes are only valid as a branch: at least two outgoing edges, each
+  // carrying a label (e.g. 是/否). A diamond with one exit is a mistake the model
+  // makes often, and it silently changes the meaning of the flow.
+  for (const node of spec.nodes) {
+    if (node.shape !== "diamond") continue;
+    const outgoing = spec.edges.filter((edge) => edge.from === node.id);
+    if (outgoing.length < 2) {
+      push(
+        issues,
+        "warn",
+        "L_DECISION_BRANCHES",
+        `decision node "${node.id}" has ${outgoing.length} outgoing edge(s); expected at least 2`,
+        node.id,
+      );
+    }
+    if (outgoing.some((edge) => edge.label === undefined || edge.label.trim().length === 0)) {
+      push(
+        issues,
+        "warn",
+        "L_BRANCH_LABEL",
+        `decision edges from "${node.id}" should carry a branch label (e.g. 是/否)`,
+        node.id,
+      );
+    }
+  }
+
   const entries = entryNodes(spec);
   if (entries.length > 1) {
     push(

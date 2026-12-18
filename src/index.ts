@@ -19,4 +19,13 @@ if (process.argv.includes("--no-color") && process.env["NO_COLOR"] === undefined
 
 const { runCli } = await import("./adapters/cli/index.ts");
 
-await runCli(process.argv);
+try {
+  await runCli(process.argv);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`✖ ${message}\n`);
+  if (process.env["CAUSOL_DEBUG"] === "1" && error instanceof Error && error.stack !== undefined) {
+    process.stderr.write(`${error.stack}\n`);
+  }
+  process.exitCode = 2;
+}

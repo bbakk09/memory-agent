@@ -103,3 +103,63 @@ test("round is echoed for repair accounting", () => {
   const report = validateSpec(spec({ nodes: [{ id: "a", label: "A" }], edges: [] }), { round: 3 });
   assert.equal(report.round, 3);
 });
+
+test("a decision node needs at least two outgoing edges", () => {
+  const report = validateSpec(
+    spec({
+      nodes: [
+        { id: "start", label: "开始", shape: "stadium" },
+        { id: "d", label: "支付成功？", shape: "diamond" },
+        { id: "end", label: "结束", shape: "stadium" },
+      ],
+      edges: [
+        { from: "start", to: "d" },
+        { from: "d", to: "end", label: "是" },
+      ],
+    }),
+  );
+  assert.ok(report.lintIssues.some((issue) => issue.code === "L_DECISION_BRANCHES"), JSON.stringify(report.lintIssues));
+});
+
+test("decision edges without a branch label are flagged", () => {
+  const report = validateSpec(
+    spec({
+      nodes: [
+        { id: "start", label: "开始", shape: "stadium" },
+        { id: "d", label: "支付成功？", shape: "diamond" },
+        { id: "ok", label: "成功" },
+        { id: "fail", label: "失败" },
+      ],
+      edges: [
+        { from: "start", to: "d" },
+        { from: "d", to: "ok" },
+        { from: "d", to: "fail" },
+      ],
+    }),
+  );
+  assert.ok(report.lintIssues.some((issue) => issue.code === "L_BRANCH_LABEL"), JSON.stringify(report.lintIssues));
+});
+
+test("a properly branched and labelled diamond produces no branch lint", () => {
+  const report = validateSpec(
+    spec({
+      nodes: [
+        { id: "start", label: "开始", shape: "stadium" },
+        { id: "d", label: "支付成功？", shape: "diamond" },
+        { id: "ok", label: "成功" },
+        { id: "fail", label: "失败" },
+      ],
+      edges: [
+        { from: "start", to: "d" },
+        { from: "d", to: "ok", label: "是" },
+        { from: "d", to: "fail", label: "否" },
+      ],
+    }),
+  );
+  assert.equal(report.syntaxOk, true);
+  assert.equal(
+    report.lintIssues.some((issue) => issue.code.startsWith("L_DECISION") || issue.code === "L_BRANCH_LABEL"),
+    false,
+    JSON.stringify(report.lintIssues),
+  );
+});

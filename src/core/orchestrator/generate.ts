@@ -35,6 +35,8 @@ export interface GenerateOptions {
   promptVersion?: string;
   maxRounds?: number;
   groundingThreshold?: number;
+  /** When true, a failed grounding check blocks output instead of only reporting. */
+  groundingGate?: boolean;
 }
 
 const PLAN_STEPS = [
@@ -304,6 +306,19 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
     ...(options.groundingThreshold === undefined ? {} : { threshold: options.groundingThreshold }),
   });
   yield { type: "grounding", report: grounding };
+
+  if (options.groundingGate === true && !grounding.passed) {
+    const unsupported = grounding.unsupportedClaims.map((claim) => `「${claim.text}」`).join("、");
+    yield {
+      type: "error",
+      code: "E_GROUNDING",
+      message:
+        `接地率 ${(grounding.rate * 100).toFixed(1)}% 低于阈值 ${(grounding.threshold * 100).toFixed(0)}%，` +
+        `已按门控停止输出${unsupported.length > 0 ? `：${unsupported}` : ""}`,
+      recoverable: false,
+    };
+    return;
+  }
 
   // ---- persist ----------------------------------------------------------
   let id = `d_${createHash("sha1").update(mermaid).digest("hex").slice(0, 8)}`;

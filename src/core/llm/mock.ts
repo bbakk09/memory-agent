@@ -131,6 +131,11 @@ export function ruleBasedSpec(requirements: string): FlowSpec {
   });
   nodes.push({ id: "end", label: "结束", shape: "stadium" });
 
+  // A decision needs two branches; the last clause has no second target, so it
+  // is emitted as a plain step.
+  const lastClause = nodes.at(-2);
+  if (lastClause !== undefined && lastClause.shape === "diamond") lastClause.shape = "rect";
+
   const edges = [];
   for (let i = 0; i < nodes.length - 1; i += 1) {
     const from = nodes[i];

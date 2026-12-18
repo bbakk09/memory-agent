@@ -30,6 +30,8 @@ interface GenerateCliOptions {
   provider: string;
   budget?: string;
   memory: boolean;
+  groundingGate?: boolean;
+  groundingThreshold?: string;
   json?: boolean;
   out?: string;
   render: boolean;
@@ -73,6 +75,8 @@ export function registerDiagramCommand(program: Command): void {
     .option("--provider <name>", "mock | deepseek", "deepseek")
     .option("--budget <usd>", "单任务成本上限（美元）")
     .option("--no-memory", "跳过记忆检索（调试用）")
+    .option("--grounding-gate", "接地率不达标时失败退出，而不是只报告")
+    .option("--grounding-threshold <percent>", "接地阈值（0-100，默认 85）")
     .option("--json", "输出机器可读 JSON（stdout 只含 JSON）")
     .option("--out <dir>", "产物目录，默认 ./out")
     .option("--no-render", "只产出 .mmd，不调用 mmdc 生成 SVG")
@@ -99,6 +103,16 @@ async function runGenerate(options: GenerateCliOptions): Promise<number> {
     return 2;
   }
 
+  let groundingThreshold: number | undefined;
+  if (options.groundingThreshold !== undefined) {
+    const percent = Number(options.groundingThreshold);
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+      process.stderr.write(`${chalk.red("✖")} --grounding-threshold 需在 0-100 之间\n`);
+      return 2;
+    }
+    groundingThreshold = percent / 100;
+  }
+
   const request: DiagramRequest = {
     requirements: input.text,
     source: input.source,
@@ -106,6 +120,8 @@ async function runGenerate(options: GenerateCliOptions): Promise<number> {
     provider: options.provider as ProviderChoice,
     noMemory: !options.memory,
     ...(budget === undefined ? {} : { budgetUsd: budget }),
+    ...(options.groundingGate === true ? { groundingGate: true } : {}),
+    ...(groundingThreshold === undefined ? {} : { groundingThreshold }),
   };
 
   const renderer = new CliRenderer();

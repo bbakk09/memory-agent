@@ -32,6 +32,8 @@ export interface DiagramRequest {
   noMemory?: boolean;
   maxRounds?: number;
   groundingThreshold?: number;
+  /** Fail on a grounding check instead of only reporting it. */
+  groundingGate?: boolean;
   /** Reuse a session (REPL) instead of starting a new one. */
   sessionId?: string;
   /** Offline only: replay these FlowSpecs in order instead of running the rules. */
@@ -127,6 +129,7 @@ export async function* streamDiagram(request: DiagramRequest): AsyncGenerator<Ag
       ...(request.groundingThreshold === undefined
         ? {}
         : { groundingThreshold: request.groundingThreshold }),
+      ...(request.groundingGate === undefined ? {} : { groundingGate: request.groundingGate }),
     });
 
     for await (const event of events) {

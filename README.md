@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.7.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.8.0-orange)](CHANGELOG.md)
 [![CI](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
@@ -22,7 +22,7 @@ causol diagram generate --from ./requirements.md --budget 0.05
 ## ✨ 特性
 
 - 🧭 **FlowSpec 中间表示** — 需求文本 → `FlowSpec` → Mermaid，支持 `flowchart` / `sequence` / `state`
-- ✅ **校验与修复** — 语法错误阻断输出；孤立节点、不可达节点、自环、重复边作为 lint，触发有限轮次自动修复
+- ✅ **校验与修复** — 语法错误阻断输出；孤立节点、不可达节点、自环、重复边、决策节点缺分支/缺标签作为 lint，触发有限轮次自动修复
 - 🧠 **四层记忆** — `working`（会话内）/ `semantic`（事实）/ `episodic`（发生过什么 + 完整 FlowSpec）/ `procedural`（可复用计划）
 - 🔁 **记忆折叠** — 恢复已存 `FlowSpec`，`/rename` 等指令直接改 IR，**不调用模型、成本为零**
 - 💰 **成本路由** — 依据记忆命中数、条件分支数、文本长度选择模型档位，并给出理由与预估
@@ -81,6 +81,8 @@ causol diagram generate --from ./req.md --type flowchart
 causol diagram generate --from ./req.md --provider deepseek|mock
 causol diagram generate --from ./req.md --budget 0.05
 causol diagram generate --from ./req.md --no-memory    # 跳过记忆
+causol diagram generate --from ./req.md --grounding-gate           # 接地不达标即失败（退出码 2）
+causol diagram generate --from ./req.md --grounding-threshold 90   # 阈值 0-100，默认 85
 causol diagram generate --from ./req.md --json         # stdout 只含 JSON
 causol diagram generate --from ./req.md --out ./out    # 产物目录
 causol diagram generate --from ./req.md --no-render    # 只出 .mmd
@@ -221,6 +223,16 @@ pnpm build           # 产出 dist/
 ```
 
 `pnpm repro -- --update` 用于在你**有意**改变评测结果时更新基准文件。
+
+### 退出码
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | 成功 |
+| `1` | 已取消或无可执行操作（例如 `auth remove` 时库里没有密钥） |
+| `2` | 参数错误、生成失败、预算不足、接地门控未通过或未捕获异常 |
+
+设置 `CAUSOL_DEBUG=1` 可在未捕获异常时打印堆栈。
 
 ---
 
