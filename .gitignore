@@ -34,6 +34,14 @@ eval-progress.log
 # local presentation material — deliberately not part of the program
 showcase/
 
+# presentation / scratch files dropped at repo root (never belong in the program)
+路演*
+PPT*.md
+*.pptx
+_gen*.py
+_s*.png
+_shot*.cjs
+
 # editor / os noise
 .vscode/
 .idea/
