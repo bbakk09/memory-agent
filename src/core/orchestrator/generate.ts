@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 
 import type { AgentEvent } from "../events.ts";
+import { planCall } from "../cost/budget.ts";
 import type { CostMeter } from "../cost/meter.ts";
 import { countConditions, decideRoute, type RouterConfig } from "../cost/router.ts";
 import { emitMermaid } from "../diagram/emitter.ts";
@@ -144,11 +145,31 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
   let report: ValidationReport | undefined;
 
   for (let round = 1; round <= maxRounds; round += 1) {
+    // Pre-flight: refuse to send a request the budget cannot pay for, and cap
+    // output tokens so a single call cannot overshoot.
+    const remaining = meter.remainingBudgetUsd();
+    const plan = planCall({
+      model: decision.model,
+      inputTokens: estimateMessages(conversation),
+      ...(remaining === undefined ? {} : { remainingBudgetUsd: remaining }),
+    });
+    if (!plan.ok) {
+      yield {
+        type: "error",
+        code: "E_BUDGET",
+        message:
+          `预算不足，未发起模型调用：${plan.reason}。` +
+          `剩余 $${plan.remainingUsd.toFixed(6)}，至少需要 $${plan.neededUsd.toFixed(6)}。`,
+        recoverable: false,
+      };
+      return;
+    }
+
     const channel = new Channel<ChannelItem>();
     const roundStartedAt = Date.now();
     let lastProgressAt = 0;
     const pending = provider.complete(
-      { messages: conversation, model: decision.model, temperature: 0 },
+      { messages: conversation, model: decision.model, temperature: 0, maxTokens: plan.maxTokens },
       {
         onDelta: (delta) => channel.push({ kind: "delta", text: delta }),
         onProgress: (info) => {
@@ -285,7 +306,7 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
   yield { type: "grounding", report: grounding };
 
   // ---- persist ----------------------------------------------------------
-  const id = `d_${createHash("sha1").update(mermaid).digest("hex").slice(0, 8)}`;
+  let id = `d_${createHash("sha1").update(mermaid).digest("hex").slice(0, 8)}`;
   if (memory !== undefined) {
     const written = await memory.write({
       requirements,
@@ -294,15 +315,17 @@ export async function* generateDiagram(options: GenerateOptions): AsyncGenerator
       sessionId: options.sessionId,
     });
     // Episodic row + stored diagram: what makes a later turn able to *restore*
-    // this diagram instead of regenerating it.
-    await memory.recordEpisode({
+    // this diagram instead of regenerating it. The store may pick a different
+    // id when the same mermaid was first generated from a different source.
+    const episode = await memory.recordEpisode({
       requirements,
       spec,
       mermaid,
       sessionId: options.sessionId,
       diagramId: id,
     });
-    written.push({ tier: "episodic", count: 1 });
+    id = episode.diagramId;
+    if (episode.created) written.push({ tier: "episodic", count: 1 });
     if (written.length > 0) {
       yield { type: "memory-write", written, costUsd: 0 };
     }

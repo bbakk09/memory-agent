@@ -9,6 +9,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -103,4 +104,26 @@ export async function loadOrCreateMasterKey(masterKeyFile: string): Promise<Buff
   await writeFile(masterKeyFile, `${key.toString("base64")}\n`, { encoding: "utf8", mode: 0o600 });
   await hardenFile(masterKeyFile);
   return key;
+}
+
+/** Synchronous twin of `loadOrCreateMasterKey`, for SQLite open paths. */
+export function loadOrCreateMasterKeySync(masterKeyFile: string): Buffer {
+  const existing = readMasterKeySync(masterKeyFile);
+  if (existing !== null) return existing;
+
+  const key = randomBytes(32);
+  mkdirSync(dirname(masterKeyFile), { recursive: true });
+  writeFileSync(masterKeyFile, `${key.toString("base64")}\n`, { encoding: "utf8", mode: 0o600 });
+  return key;
+}
+
+/** Reads an existing master key; returns null when absent or malformed. */
+export function readMasterKeySync(masterKeyFile: string): Buffer | null {
+  try {
+    const raw = readFileSync(masterKeyFile, "utf8");
+    const decoded = Buffer.from(raw.trim(), "base64");
+    return decoded.length === 32 ? decoded : null;
+  } catch {
+    return null;
+  }
 }

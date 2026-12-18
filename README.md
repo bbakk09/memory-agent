@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.5.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.0-orange)](CHANGELOG.md)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
 
@@ -25,7 +25,7 @@ causol diagram generate --from ./requirements.md --budget 0.05
 - 🧠 **四层记忆** — `working`（会话内）/ `semantic`（事实）/ `episodic`（发生过什么 + 完整 FlowSpec）/ `procedural`（可复用计划）
 - 🔁 **记忆折叠** — 恢复已存 `FlowSpec`，`/rename` 等指令直接改 IR，**不调用模型、成本为零**
 - 💰 **成本路由** — 依据记忆命中数、条件分支数、文本长度选择模型档位，并给出理由与预估
-- 📏 **成本计量** — 每次模型调用都过计量器，按 token 计费，`--budget` 超限中止
+- 📏 **成本计量** — 每次模型调用都过计量器，按 token 计费；调用前按剩余预算限制 `max_tokens`，预算不足时直接拒绝（`E_BUDGET`）
 - 🔍 **幻觉门控** — 把节点标签当声明与原文比对，输出接地率与未支持清单（确定性启发式）
 - 🔐 **BYOK** — 密钥 AES-256-GCM 加密落盘，写入前先做远端校验
 - 🧾 **审计与重放** — 会话 JSONL 可查成本/接地，`replay` 可零 token 重放
@@ -97,7 +97,31 @@ causol memory list --tier working|semantic|episodic|procedural [--limit 20] [--j
 causol memory query "支付超时阈值"
 causol memory forget --tier working
 causol memory export [--out memory.json]
+causol memory purge --older-than 30d [--dry-run] [--json]   # 清理过期记忆、流程图与会话日志
+causol memory encrypt [--json]                              # 启用字段级加密并迁移已有数据
 ```
+
+> 数据落盘策略见下方「隐私与数据」。
+
+### 🔐 隐私与数据
+
+| 数据 | 位置 |
+|---|---|
+| 密钥库（AES-256-GCM） | `%APPDATA%\agent\credentials.json` + `master.key` |
+| 记忆与流程图 | `%LOCALAPPDATA%\agent\memory.db` |
+| 会话日志（含需求原文） | `%LOCALAPPDATA%\agent\sessions\<id>.jsonl` |
+| 产物 | `./out/` |
+
+```bash
+causol memory encrypt                      # 启用静态加密（字段级 AES-256-GCM，与密钥库共用 master key）
+$env:CAUSOL_ENCRYPT_AT_REST = "1"          # 或让新库从一开始就加密
+$env:CAUSOL_NO_SESSION_LOG = "1"           # 不把事件流写到磁盘
+causol memory purge --older-than 30d --dry-run   # 先看会删多少，再真正清理
+```
+
+- 加密是**粘性**的：一旦启用，之后每次打开自动加解密；备份时必须连同 `master.key` 一起备份，否则无法恢复
+- 未启用加密时，`memory.db` 与会话日志是明文；需要严格保密请先 `memory encrypt`，再配合 `CAUSOL_NO_SESSION_LOG=1`
+- `memory purge` 会同时清理记忆、流程图与旧会话日志
 
 ### 💬 会话
 

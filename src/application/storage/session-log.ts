@@ -8,6 +8,7 @@
  *     re-deriving numbers from console output.
  */
 import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { readdir, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { EventEnvelope } from "../../core/events.ts";
@@ -63,4 +64,34 @@ export async function readSession(sessionsDir: string, sessionId: string): Promi
     envelopes.push(JSON.parse(trimmed) as EventEnvelope);
   }
   return { sessionId, envelopes };
+}
+
+/** Deletes session logs last modified before `cutoffMs`; returns how many matched. */
+export async function purgeSessions(
+  sessionsDir: string,
+  cutoffMs: number,
+  dryRun = false,
+): Promise<number> {
+  let files: string[];
+  try {
+    files = await readdir(sessionsDir);
+  } catch {
+    return 0;
+  }
+
+  let count = 0;
+  for (const file of files) {
+    if (!file.endsWith(".jsonl")) continue;
+    const full = join(sessionsDir, file);
+    try {
+      const info = await stat(full);
+      if (info.mtimeMs < cutoffMs) {
+        count += 1;
+        if (!dryRun) await unlink(full);
+      }
+    } catch {
+      // a file removed concurrently is not an error for purge
+    }
+  }
+  return count;
 }

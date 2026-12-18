@@ -7,6 +7,7 @@ import { Command } from "commander";
 
 import { listKeys, resolveApiKey } from "../../../application/byok.ts";
 import { MEMORY_SCHEMA_VERSION, SqliteMemory } from "../../../application/storage/memory-store.ts";
+import { openMemory } from "../../../application/storage/open-memory.ts";
 import { resolvePaths } from "../../../application/storage/paths.ts";
 import { DeepSeekProvider } from "../../../core/llm/deepseek.ts";
 import { findBrowser, findMermaidCli } from "../render-svg.ts";
@@ -100,12 +101,19 @@ function checkMemory(paths: ReturnType<typeof resolvePaths>): Check[] {
   const checks: Check[] = [];
   let store: SqliteMemory | undefined;
   try {
-    store = SqliteMemory.open(paths.memoryDbFile, "doctor");
+    store = openMemory("doctor", paths);
     const stats = store.stats();
     checks.push({
       name: "记忆库",
       status: "ok",
       detail: `${paths.memoryDbFile}（working ${stats.working} / semantic ${stats.semantic} / episodic ${stats.episodic} / procedural ${stats.procedural}）`,
+    });
+    checks.push({
+      name: "静态加密",
+      status: "ok",
+      detail: store.encryptionEnabled()
+        ? "已启用（字段级 AES-256-GCM）"
+        : "未启用（可选：causol memory encrypt）",
     });
   } catch (error) {
     checks.push({

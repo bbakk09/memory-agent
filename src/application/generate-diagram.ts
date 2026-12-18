@@ -16,7 +16,7 @@ import { generateDiagram } from "../core/orchestrator/generate.ts";
 import { PROMPT_VERSION } from "../core/orchestrator/prompt.ts";
 import type { DiagramKind, FlowSpec, RoutingTier } from "../core/types.ts";
 import { MissingKeyError, resolveApiKey } from "./byok.ts";
-import { SqliteMemory } from "./storage/memory-store.ts";
+import { openMemory } from "./storage/open-memory.ts";
 import { resolvePaths } from "./storage/paths.ts";
 import { openSessionLog } from "./storage/session-log.ts";
 
@@ -103,9 +103,13 @@ export async function* streamDiagram(request: DiagramRequest): AsyncGenerator<Ag
   const sessionId = request.sessionId ?? newSessionId();
   const paths = resolvePaths();
   const run = await prepareRun(request, sessionId);
-  const log = await openSessionLog(paths.sessionsDir, sessionId);
-  const memory =
-    request.noMemory === true ? undefined : SqliteMemory.open(paths.memoryDbFile, sessionId);
+  // Data minimisation: CAUSOL_NO_SESSION_LOG=1 keeps the event stream (which
+  // contains requirements text and model output) off disk entirely.
+  const log =
+    process.env["CAUSOL_NO_SESSION_LOG"] === "1"
+      ? undefined
+      : await openSessionLog(paths.sessionsDir, sessionId);
+  const memory = request.noMemory === true ? undefined : openMemory(sessionId, paths);
 
   let seq = 0;
   try {
@@ -127,11 +131,11 @@ export async function* streamDiagram(request: DiagramRequest): AsyncGenerator<Ag
 
     for await (const event of events) {
       seq += 1;
-      await log.append({ seq, at: new Date().toISOString(), event });
+      if (log !== undefined) await log.append({ seq, at: new Date().toISOString(), event });
       yield event;
     }
   } finally {
-    await log.close();
+    await log?.close();
     memory?.close();
   }
 }

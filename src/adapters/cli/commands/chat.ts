@@ -6,7 +6,7 @@ import chalk from "chalk";
 import { Command } from "commander";
 
 import { chatTurn, createChatSession, type ChatSession } from "../../../application/chat.ts";
-import { SqliteMemory } from "../../../application/storage/memory-store.ts";
+import { openMemory } from "../../../application/storage/open-memory.ts";
 import { resolvePaths } from "../../../application/storage/paths.ts";
 import type { EditOp } from "../../../core/diagram/edit.ts";
 import type { AgentEvent } from "../../../core/events.ts";
@@ -151,7 +151,7 @@ async function renderTurn(
 
 async function handleMemory(session: ChatSession): Promise<void> {
   const paths = resolvePaths();
-  const store = SqliteMemory.open(paths.memoryDbFile, session.sessionId);
+  const store = openMemory(session.sessionId, paths);
   try {
     const stats = store.stats();
     process.stdout.write(
@@ -169,7 +169,7 @@ async function handleMemory(session: ChatSession): Promise<void> {
 
 async function handleResume(session: ChatSession, id: string): Promise<boolean> {
   const paths = resolvePaths();
-  const store = SqliteMemory.open(paths.memoryDbFile, session.sessionId);
+  const store = openMemory(session.sessionId, paths);
   try {
     const record = await store.loadDiagram(id);
     if (record === null) {

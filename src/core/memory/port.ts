@@ -49,9 +49,13 @@ export interface MemoryPort {
     mermaid: string;
     sessionId: string;
     diagramId: string;
-  }): Promise<{ diagramId: string; episodeId: string }>;
+  }): Promise<{ diagramId: string; episodeId: string; created: boolean; revision: number }>;
   /** Restores a stored diagram for editing; null when the id is unknown. */
   loadDiagram(diagramId: string): Promise<DiagramRecord | null>;
-  /** Persists an edit, bumping the revision. */
-  saveDiagram(input: { diagramId: string; spec: FlowSpec; mermaid: string }): Promise<void>;
+  /** Persists an edit, bumping the revision only when the spec actually changed. */
+  saveDiagram(input: {
+    diagramId: string;
+    spec: FlowSpec;
+    mermaid: string;
+  }): Promise<{ changed: boolean; revision: number }>;
 }

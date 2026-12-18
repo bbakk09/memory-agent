@@ -4,6 +4,25 @@
 
 > 注：`v0.5.0` 之前命令名为 `agent`，以下历史条目中的命令已统一写作 `causol`。
 
+## 🔒 [0.6.0] - 2026-12-18
+
+### ✨ 新增
+
+- **数据清理**：`causol memory purge --older-than 30d [--dry-run] [--json]`，删除过期的记忆、流程图与会话日志
+- **可选静态加密**：`causol memory encrypt` 启用字段级 AES-256-GCM 加密并迁移已有数据；`CAUSOL_ENCRYPT_AT_REST=1` 让新库从一开始就加密
+- **会话日志开关**：`CAUSOL_NO_SESSION_LOG=1` 不把事件流（含需求原文）写到磁盘
+- `causol doctor` 增加静态加密状态检查
+
+### 🛠 修复
+
+- **预算预检**：每次调用前按剩余预算计算 `max_tokens` 上限；预算不足以覆盖最低输出时在**调用前**报 `E_BUDGET`，不再先花再拦
+- **revision 语义**：相同流程图重复生成不再把 `revision` 当编辑递增；相同 mermaid 来自不同需求时使用独立 id，不覆盖旧图；`saveDiagram` 对无变化的 spec 不做任何改动
+- 记忆库加密库在缺少 master key 时明确报错，而不是把密文当明文显示
+
+### 🔄 变更
+
+- `MemoryPort.recordEpisode` 返回 `{ diagramId, episodeId, created, revision }`；`saveDiagram` 返回 `{ changed, revision }`
+
 ## 🚀 [0.5.0] - 2026-12-13
 
 ### 💥 破坏性变更

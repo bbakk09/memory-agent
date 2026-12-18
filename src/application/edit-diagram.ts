@@ -12,7 +12,7 @@ import { validateSpec } from "../core/diagram/validator.ts";
 import type { AgentEvent } from "../core/events.ts";
 import { checkGrounding } from "../core/grounding/check.ts";
 import type { DiagramResult } from "../core/types.ts";
-import { SqliteMemory } from "./storage/memory-store.ts";
+import { openMemory } from "./storage/open-memory.ts";
 import { resolvePaths } from "./storage/paths.ts";
 
 export interface EditRequest {
@@ -23,7 +23,7 @@ export interface EditRequest {
 
 export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEvent> {
   const paths = resolvePaths();
-  const memory = SqliteMemory.open(paths.memoryDbFile, request.sessionId);
+  const memory = openMemory(request.sessionId, paths);
 
   try {
     const record = await memory.loadDiagram(request.diagramId);
@@ -36,21 +36,6 @@ export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEv
       };
       return;
     }
-
-    yield {
-      type: "plan",
-      steps: [
-        { id: "restore", title: `恢复 ${record.id} (rev ${record.revision})`, kind: "retrieve" },
-        { id: "edit", title: describeEdit(request.op), kind: "plan" },
-        { id: "validate", title: "重新校验", kind: "validate" },
-        { id: "ground", title: "重新接地", kind: "ground" },
-        {
-          id: "persist",
-          title: `保存为 rev ${record.revision + 1}`,
-          kind: "persist",
-        },
-      ],
-    };
 
     let spec;
     try {
@@ -65,6 +50,23 @@ export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEv
       };
       return;
     }
+
+    const changed = JSON.stringify(record.spec) !== JSON.stringify(spec);
+
+    yield {
+      type: "plan",
+      steps: [
+        { id: "restore", title: `恢复 ${record.id} (rev ${record.revision})`, kind: "retrieve" },
+        { id: "edit", title: describeEdit(request.op), kind: "plan" },
+        { id: "validate", title: "重新校验", kind: "validate" },
+        { id: "ground", title: "重新接地", kind: "ground" },
+        {
+          id: "persist",
+          title: changed ? `保存为 rev ${record.revision + 1}` : "无实质变化，版本不变",
+          kind: "persist",
+        },
+      ],
+    };
 
     const { mermaid } = emitMermaid(spec);
     yield { type: "ir-ready", spec };
@@ -81,7 +83,8 @@ export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEv
     const grounding = checkGrounding(spec, record.requirements);
     yield { type: "grounding", report: grounding };
 
-    await memory.saveDiagram({ diagramId: record.id, spec, mermaid });
+    const saved = await memory.saveDiagram({ diagramId: record.id, spec, mermaid });
+    void saved;
 
     const result: DiagramResult = { id: record.id, spec, mermaid };
     yield {
