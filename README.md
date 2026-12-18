@@ -6,7 +6,7 @@
 
 [![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-orange)](CHANGELOG.md)
 [![CI](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/bbakk09/memory-agent/actions/workflows/ci.yml)
 
 一个 CLI 优先的 BYOK 工具 · 智慧记忆 · 成本路由 · 幻觉门控
@@ -147,6 +147,8 @@ causol chat --script ./script.txt    # 按行回放；- 表示读 stdin
 
 会话内命令：`/show` `/rename <id> <label>` `/shape <id> <shape>` `/connect <from> <to> [label]` `/remove <id>` `/resume <diagramId>` `/save [path]` `/memory` `/help` `/quit`。
 
+已有当前图时，直接说修改指令（例如「把邮箱验证改成短信验证」）会先让模型把这句话解析成一个编辑操作（一次小模型调用），再执行确定性的 IR 编辑与校验；`/rename` 等命令仍然零成本。
+
 `--script` 文件中 `#` 开头的行作为旁白打印。
 
 ### 🔍 审计
@@ -254,7 +256,7 @@ pnpm build           # 产出 dist/
 - 💵 成本价格表是人工假设值（`src/core/cost/pricing.ts`），引用前需核对官方价目
 - 🔎 记忆检索是关键词分词（`Intl.Segmenter`）匹配，不是向量检索；同义词（如「等了很久」 vs 「超时」）仍命中不了
 - 🔑 密钥保护是文件级（AES-256-GCM + 文件权限），不防已获得系统账户权限的攻击者
-- 📝 自然语言改图未实现；会话中的编辑是确定性指令
+- 📝 自然语言改图依赖启发式意图判断（含修改动词且不含生成动词才按改图处理），解析本身需要一次模型调用；确定性命令（`/rename` 等）不走模型
 
 ---
 

@@ -165,6 +165,104 @@ export interface MockProviderOptions {
   scripted?: FlowSpec[];
 }
 
+interface MockEditNode {
+  id: string;
+  label: string;
+  shape: string;
+}
+
+const EDIT_SHAPES: Record<string, string> = {
+  菱形: "diamond",
+  判断: "diamond",
+  矩形: "rect",
+  方形: "rect",
+  圆角: "stadium",
+  胶囊: "stadium",
+  圆柱: "cylinder",
+  数据库: "cylinder",
+};
+
+function parseNodesFromEditPrompt(text: string): MockEditNode[] {
+  const nodes: MockEditNode[] = [];
+  for (const line of text.split("\n")) {
+    const match = /^-\s+id=(\S+)\s+label=(.+?)\s+shape=(\S+)\s*$/.exec(line.trim());
+    if (match !== null) {
+      nodes.push({ id: match[1] as string, label: match[2] as string, shape: match[3] as string });
+    }
+  }
+  return nodes;
+}
+
+function findMockNode(nodes: MockEditNode[], ref: string): MockEditNode | undefined {
+  const needle = ref.trim().replace(/^节点/, "").replace(/[\s"'“”]+/g, "");
+  return (
+    nodes.find((node) => node.id === needle) ??
+    nodes.find((node) => node.label.replace(/\s+/g, "").includes(needle)) ??
+    nodes.find((node) => needle.includes(node.label.replace(/\s+/g, "")))
+  );
+}
+
+/** Deterministic NL→EditOp for offline runs; covers the common phrasing. */
+function mockEditOp(messages: { role: string; content: string }[]): unknown {
+  const lastUser = [...messages].reverse().find((message) => message.role === "user");
+  const text = lastUser?.content ?? "";
+  const nodes = parseNodesFromEditPrompt(text);
+  const instruction = /编辑指令：\s*(.+)/.exec(text)?.[1]?.trim() ?? "";
+
+  const shapeMatch =
+    /(?:把|将)?\s*(.+?)(?:的)?(?:形状)?(?:改成|改为)\s*(菱形|判断|矩形|方形|圆角|胶囊|圆柱|数据库)/.exec(
+      instruction,
+    );
+  if (shapeMatch !== null) {
+    const node = findMockNode(nodes, shapeMatch[1] as string);
+    if (node !== undefined) {
+      return { kind: "shape", nodeId: node.id, shape: EDIT_SHAPES[shapeMatch[2] as string] ?? "rect" };
+    }
+  }
+
+  const renameMatch =
+    /(?:把|将)?\s*(.+?)(?:改成|改为|重命名为|改名为|修改为)\s*(.+)/.exec(instruction);
+  if (renameMatch !== null) {
+    const node = findMockNode(nodes, renameMatch[1] as string);
+    if (node !== undefined) {
+      return { kind: "rename", nodeId: node.id, label: (renameMatch[2] as string).trim() };
+    }
+  }
+
+  const disconnectMatch =
+    /(?:断开|删除|移除)\s*(?:连线|连接)?\s*(.+?)\s*(?:到|至|->)\s*(.+)/.exec(instruction);
+  if (disconnectMatch !== null) {
+    const from = findMockNode(nodes, disconnectMatch[1] as string);
+    const to = findMockNode(nodes, disconnectMatch[2] as string);
+    if (from !== undefined && to !== undefined) {
+      return { kind: "disconnect", from: from.id, to: to.id };
+    }
+  }
+
+  const connectMatch =
+    /(?:连接|连线|连到|连向|把)\s*(.+?)\s*(?:连接到|连到|连向|到|至|->)\s*(.+)/.exec(instruction);
+  if (connectMatch !== null) {
+    const from = findMockNode(nodes, connectMatch[1] as string);
+    const to = findMockNode(nodes, connectMatch[2] as string);
+    if (from !== undefined && to !== undefined) {
+      return { kind: "connect", from: from.id, to: to.id };
+    }
+  }
+
+  const removeMatch = /(?:删除|删掉|去掉|移除)\s*(?:节点)?\s*(.+)/.exec(instruction);
+  if (removeMatch !== null) {
+    const node = findMockNode(nodes, removeMatch[1] as string);
+    if (node !== undefined) return { kind: "remove", nodeId: node.id };
+  }
+
+  const addMatch = /(?:添加|新增|增加|加上)\s*(?:一个)?(?:节点)?\s*(.+)/.exec(instruction);
+  if (addMatch !== null) {
+    return { kind: "add", id: `n_auto_${nodes.length + 1}`, label: (addMatch[1] as string).trim() };
+  }
+
+  return null;
+}
+
 export class MockProvider implements ModelProvider {
   readonly id = "mock";
   readonly live = false;
@@ -176,33 +274,41 @@ export class MockProvider implements ModelProvider {
   }
 
   async complete(request: ChatRequest, options: CompleteOptions = {}): Promise<ChatResult> {
-    const scripted = this.scripted;
-    let spec: FlowSpec;
+    const systemText = request.messages.find((message) => message.role === "system")?.content ?? "";
+    let content: string;
 
-    if (scripted !== undefined && scripted.length > 0) {
-      const index = Math.min(this.callIndex, scripted.length - 1);
-      const picked = scripted[index];
-      spec = picked ?? ruleBasedSpec("");
+    if (systemText.includes("[EDIT_OP_JSON]")) {
+      const op = mockEditOp(request.messages);
+      content = JSON.stringify(op === undefined ? { op: null } : { op });
     } else {
-      const repaired = repairFromMessages(request.messages);
-      if (repaired !== undefined) {
-        spec = repaired;
+      const scripted = this.scripted;
+      let spec: FlowSpec;
+
+      if (scripted !== undefined && scripted.length > 0) {
+        const index = Math.min(this.callIndex, scripted.length - 1);
+        const picked = scripted[index];
+        spec = picked ?? ruleBasedSpec("");
       } else {
-        // Only the requirements block is source text. Everything after the
-        // "已知事实（来自记忆…）" marker is retrieved memory and must not be read
-        // back as if the user had written it (that fabricates nodes).
-        const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
-        const raw = lastUser?.content ?? "";
-        const markerIndex = raw.indexOf("已知事实");
-        const requirements = (markerIndex === -1 ? raw : raw.slice(0, markerIndex))
-          .replace(/^需求文本：\s*/u, "")
-          .trim();
-        spec = ruleBasedSpec(requirements);
+        const repaired = repairFromMessages(request.messages);
+        if (repaired !== undefined) {
+          spec = repaired;
+        } else {
+          // Only the requirements block is source text. Everything after the
+          // "已知事实（来自记忆…）" marker is retrieved memory and must not be read
+          // back as if the user had written it (that fabricates nodes).
+          const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
+          const raw = lastUser?.content ?? "";
+          const markerIndex = raw.indexOf("已知事实");
+          const requirements = (markerIndex === -1 ? raw : raw.slice(0, markerIndex))
+            .replace(/^需求文本：\s*/u, "")
+            .trim();
+          spec = ruleBasedSpec(requirements);
+        }
       }
+      content = JSON.stringify(spec);
     }
     this.callIndex += 1;
 
-    const content = JSON.stringify(spec);
     // Simulate streaming so the CLI renderer is exercised identically offline.
     let written = 0;
     for (const piece of chunk(content, 24)) {

@@ -5,7 +5,12 @@ import { createInterface } from "node:readline/promises";
 import chalk from "chalk";
 import { Command } from "commander";
 
-import { chatTurn, createChatSession, type ChatSession } from "../../../application/chat.ts";
+import {
+  chatTurn,
+  createChatSession,
+  looksLikeEditInstruction,
+  type ChatSession,
+} from "../../../application/chat.ts";
 import { openMemory } from "../../../application/storage/open-memory.ts";
 import { resolvePaths } from "../../../application/storage/paths.ts";
 import type { EditOp } from "../../../core/diagram/edit.ts";
@@ -26,11 +31,12 @@ type Parsed =
   | { kind: "memory" }
   | { kind: "resume"; id: string }
   | { kind: "edit"; op: EditOp }
-  | { kind: "generate"; requirements: string }
+  | { kind: "text"; text: string }
   | { kind: "invalid"; message: string };
 
 const HELP = [
   "直接把需求写出来就会生成流程图，例如：帮我画一个用户注册流程，包含邮箱验证",
+  "已有当前图时，直接说修改指令（如「把邮箱验证改成短信验证」）会先解析成编辑操作再改图（解析需一次模型调用）；其他文字按新需求生成。",
   "",
   "  /show                 打印当前流程图（Mermaid）",
   "  /rename <id> <标签>    改节点标签（不调用模型，零成本）",
@@ -50,7 +56,7 @@ function parseLine(line: string): Parsed {
   const text = line.trim();
   if (text.length === 0) return { kind: "skip" };
   if (text.startsWith("#")) return { kind: "narration", text: text.replace(/^#+\s*/, "") };
-  if (!text.startsWith("/")) return { kind: "generate", requirements: text };
+  if (!text.startsWith("/")) return { kind: "text", text };
 
   const [head, ...rest] = text.slice(1).split(/\s+/);
   const command = (head ?? "").toLowerCase();
@@ -127,16 +133,18 @@ function slugify(title: string | null, fallback: string): string {
 
 async function renderTurn(
   session: ChatSession,
-  parsed: Extract<Parsed, { kind: "generate" } | { kind: "edit" }>,
+  parsed: Extract<Parsed, { kind: "text" } | { kind: "edit" }>,
   provider: ProviderChoice,
 ): Promise<void> {
   const renderer = new CliRenderer(process.stdout, { showChunks: false });
   let final: Extract<AgentEvent, { type: "final" }> | undefined;
 
   const turn =
-    parsed.kind === "generate"
-      ? { kind: "generate" as const, requirements: parsed.requirements }
-      : { kind: "edit" as const, op: parsed.op };
+    parsed.kind === "edit"
+      ? { kind: "edit" as const, op: parsed.op }
+      : session.currentDiagramId !== null && looksLikeEditInstruction(parsed.text)
+        ? { kind: "nl-edit" as const, instruction: parsed.text }
+        : { kind: "generate" as const, requirements: parsed.text };
 
   for await (const event of chatTurn(session, turn, { provider })) {
     if (event.type === "final") {
@@ -228,7 +236,7 @@ async function dispatch(session: ChatSession, parsed: Parsed, provider: Provider
     case "save":
       await handleSave(session, parsed.path);
       return true;
-    case "generate":
+    case "text":
     case "edit":
       await renderTurn(session, parsed, provider);
       return true;

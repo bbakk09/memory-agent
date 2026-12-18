@@ -1,6 +1,6 @@
 {
   "name": "causol",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "causol — 需求文档转 Mermaid 流程图，带智慧记忆、成本路由与幻觉门控",
   "type": "module",
   "bin": {

@@ -28,6 +28,117 @@ export class EditError extends Error {
   }
 }
 
+export class EditOpParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EditOpParseError";
+  }
+}
+
+const SHAPES: readonly NodeShape[] = ["rect", "diamond", "stadium", "cylinder"];
+
+/**
+ * Tolerant parser for the model's answer to "turn this instruction into an
+ * edit op". Accepts either `{"op": {...}}` or a bare op object, ignores prose
+ * around it, and rejects anything that does not match the EditOp union.
+ */
+export function parseEditOp(text: string): EditOp {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) {
+    throw new EditOpParseError("模型没有返回 JSON 编辑指令");
+  }
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.slice(start, end + 1));
+  } catch (error) {
+    throw new EditOpParseError(
+      `编辑指令不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (typeof raw !== "object" || raw === null) {
+    throw new EditOpParseError("编辑指令必须是 JSON 对象");
+  }
+  const wrapper = raw as Record<string, unknown>;
+  const candidate = "op" in wrapper ? wrapper["op"] : wrapper;
+  if (typeof candidate !== "object" || candidate === null) {
+    throw new EditOpParseError("编辑指令缺少 op 对象");
+  }
+
+  const op = candidate as Record<string, unknown>;
+  const str = (key: string): string | undefined => {
+    const value = op[key];
+    return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+  };
+
+  switch (op["kind"]) {
+    case "rename": {
+      const nodeId = str("nodeId");
+      const label = str("label");
+      if (nodeId === undefined || label === undefined) {
+        throw new EditOpParseError("rename 需要 nodeId 与 label");
+      }
+      return { kind: "rename", nodeId, label };
+    }
+    case "shape": {
+      const nodeId = str("nodeId");
+      const shape = op["shape"];
+      if (
+        nodeId === undefined ||
+        typeof shape !== "string" ||
+        !SHAPES.includes(shape as NodeShape)
+      ) {
+        throw new EditOpParseError(`shape 需要 nodeId 与合法形状（${SHAPES.join("|")}）`);
+      }
+      return { kind: "shape", nodeId, shape: shape as NodeShape };
+    }
+    case "connect": {
+      const from = str("from");
+      const to = str("to");
+      if (from === undefined || to === undefined) {
+        throw new EditOpParseError("connect 需要 from 与 to");
+      }
+      const label = str("label");
+      return label === undefined ? { kind: "connect", from, to } : { kind: "connect", from, to, label };
+    }
+    case "disconnect": {
+      const from = str("from");
+      const to = str("to");
+      if (from === undefined || to === undefined) {
+        throw new EditOpParseError("disconnect 需要 from 与 to");
+      }
+      return { kind: "disconnect", from, to };
+    }
+    case "add": {
+      const id = str("id");
+      const label = str("label");
+      if (id === undefined || label === undefined) {
+        throw new EditOpParseError("add 需要 id 与 label");
+      }
+      const shape = op["shape"];
+      const after = str("after");
+      return {
+        kind: "add",
+        id,
+        label,
+        ...(typeof shape === "string" && SHAPES.includes(shape as NodeShape)
+          ? { shape: shape as NodeShape }
+          : {}),
+        ...(after === undefined ? {} : { after }),
+      };
+    }
+    case "remove": {
+      const nodeId = str("nodeId");
+      if (nodeId === undefined) throw new EditOpParseError("remove 需要 nodeId");
+      return { kind: "remove", nodeId };
+    }
+    default:
+      throw new EditOpParseError(`未知的编辑类型：${String(op["kind"])}`);
+  }
+}
+
 export function describeEdit(op: EditOp): string {
   switch (op.kind) {
     case "rename":

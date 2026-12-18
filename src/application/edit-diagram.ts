@@ -11,7 +11,7 @@ import { emitMermaid } from "../core/diagram/emitter.ts";
 import { validateSpec } from "../core/diagram/validator.ts";
 import type { AgentEvent } from "../core/events.ts";
 import { checkGrounding } from "../core/grounding/check.ts";
-import type { DiagramResult } from "../core/types.ts";
+import type { CostSummary, DiagramResult } from "../core/types.ts";
 import { openMemory } from "./storage/open-memory.ts";
 import { resolvePaths } from "./storage/paths.ts";
 
@@ -19,6 +19,8 @@ export interface EditRequest {
   diagramId: string;
   op: EditOp;
   sessionId: string;
+  /** When the op itself cost something (e.g. LLM-parsed instruction), pass it here. */
+  costOverride?: CostSummary;
 }
 
 export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEvent> {
@@ -90,7 +92,7 @@ export async function* editDiagram(request: EditRequest): AsyncGenerator<AgentEv
     yield {
       type: "final",
       result,
-      costSummary: new CostMeter({ source: "local" }).summary(),
+      costSummary: request.costOverride ?? new CostMeter({ source: "local" }).summary(),
     };
   } finally {
     memory.close();

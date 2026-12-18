@@ -78,3 +78,48 @@ export function buildRepairMessages(
     { role: "user", content: lines.join("\n") },
   ];
 }
+
+export const EDIT_PROMPT_VERSION = "2026-12-18.1";
+
+const EDIT_SYSTEM = [
+  "[EDIT_OP_JSON]",
+  "你是流程图编辑指令解析器。根据用户的中文指令和当前流程图，只输出一个 JSON 对象，不要输出解释。",
+  '输出格式：{"op": {"kind": "...", ...}}',
+  "允许的 op：",
+  '- {"kind":"rename","nodeId":"<id>","label":"<新标签>"}',
+  '- {"kind":"shape","nodeId":"<id>","shape":"rect|diamond|stadium|cylinder"}',
+  '- {"kind":"connect","from":"<id>","to":"<id>","label":"可选"}',
+  '- {"kind":"disconnect","from":"<id>","to":"<id>"}',
+  '- {"kind":"add","id":"<新id>","label":"...","after":"可选"}',
+  '- {"kind":"remove","nodeId":"<id>"}',
+  'nodeId、from、to 必须使用当前图中已有的 id；无法理解指令时输出 {"op":null}。',
+].join("\n");
+
+/** Messages for turning a natural-language edit instruction into one EditOp. */
+export function buildEditMessages(spec: FlowSpec, instruction: string): LlmMessage[] {
+  const nodes = spec.nodes
+    .map((node) => `- id=${node.id} label=${node.label} shape=${node.shape ?? "rect"}`)
+    .join("\n");
+  const edges =
+    spec.edges.length === 0
+      ? "（无）"
+      : spec.edges
+          .map((edge) => `- ${edge.from} -> ${edge.to}${edge.label === undefined ? "" : ` (${edge.label})`}`)
+          .join("\n");
+
+  return [
+    { role: "system", content: EDIT_SYSTEM },
+    {
+      role: "user",
+      content: [
+        `编辑指令：${instruction.trim()}`,
+        "",
+        `当前图：${spec.title}`,
+        "节点：",
+        nodes,
+        "边：",
+        edges,
+      ].join("\n"),
+    },
+  ];
+}
