@@ -1,4 +1,4 @@
-name: CI
+name: CLI CI
 
 on:
   push:
@@ -8,6 +8,9 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Causol-Agent-CLI-Development
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -17,6 +20,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+          cache-dependency-path: Causol-Agent-CLI-Development/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm repro
