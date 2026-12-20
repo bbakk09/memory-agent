@@ -4,3 +4,30 @@ Thumbs.db
 .idea/
 .vscode/
 node_modules/
+
+# Sensitive local files — never commit (applies to the whole monorepo)
+.env
+.env.*
+!.env.example
+credentials.json
+credentials.enc
+*.credentials.json
+master.key
+*.pem
+*.key
+SeeKeys.txt
+*Keys*.txt
+
+# Local runtime data — never commit
+.agent/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.jsonl
